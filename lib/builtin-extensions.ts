@@ -26,7 +26,7 @@ import { errorMessage } from "./errors";
 // replacement by a third-party extension that registers `/mcp`, `codemode`, or
 // `tool_search` behave as in the CLI. The llama.cpp provider also loads in
 // the runtimes used to list models. Chat-only sessions load
-// none of them; a subagent only what its profile turns on.
+// none of them.
 
 export const MCP_DISABLE_VARIABLE = "PI_WEB_DISABLE_MCP";
 
@@ -434,65 +434,6 @@ function createMcpBuiltins(
   ];
   if (mcpHost) extensions.push(mcpHost.extension());
   return { extensions, mcpHost };
-}
-
-/**
- * Code mode for a subagent whose profile turns it on. A plain inline extension, not
- * `builtin:codemode`: a child that loads no extensions runs with `noExtensions`, which drops
- * named built-ins too. Its factory reads the `-builtin:codemode` switch on every load instead,
- * so the settings that switch Code mode off for normal sessions switch it off here as well.
- */
-export async function createSubagentCodemodeExtension(options: {
-  agentDir: string;
-  cwd: string;
-  projectTrusted: () => boolean;
-}): Promise<InlineExtension> {
-  const sandbox = await checkCodemodeSandbox();
-  if (!sandbox.available) throw new Error(`Code mode is unavailable: ${sandbox.reason}`);
-  const codemode = createCodemodeExtension();
-  return {
-    name: "codemode",
-    replaceable: true,
-    factory: async (pi) => {
-      const switches = await readBuiltinExtensionSwitches({
-        agentDir: options.agentDir,
-        cwd: options.cwd,
-        projectTrusted: options.projectTrusted(),
-      });
-      if (switches.codemode.enabled) await codemode(pi);
-    },
-  };
-}
-
-/**
- * MCP for a subagent whose profile turns it on (`mcp: on`): `builtin:tool-search` and
- * `builtin:mcp` with a host of the child's own, as a normal session loads them. The child names
- * both in `additionalExtensionPaths` (`SUBAGENT_MCP_EXTENSION_PATHS`), which loads a built-in
- * under `noExtensions` as well, but also past a `-builtin:` setting, so each factory reads its
- * switch on every load, as the child's Code mode does. `codemode` servers are reachable from
- * scripts only when the child has Code mode; otherwise they register as `deferred`.
- */
-export async function createSubagentMcpExtensions(options: {
-  agentDir: string;
-  cwd: string;
-  projectTrusted: () => boolean;
-  codemode: boolean;
-  /** Timing overrides for tests. */
-  mcpHost?: Pick<McpHostOptions, "idleMs" | "promptWaitMs">;
-}): Promise<PiWebBuiltinExtensions> {
-  return createMcpBuiltins(await loadMcpRuntime(), {
-    agentDir: options.agentDir,
-    codemodeAvailable: () => options.codemode,
-    ...(options.mcpHost ? { mcpHost: options.mcpHost } : {}),
-    gate: (name, factory) => async (pi) => {
-      const switches = await readBuiltinExtensionSwitches({
-        agentDir: options.agentDir,
-        cwd: options.cwd,
-        projectTrusted: options.projectTrusted(),
-      });
-      if (switches[name].enabled) await factory(pi);
-    },
-  });
 }
 
 export interface PiWebBuiltinExtensionsOptions {

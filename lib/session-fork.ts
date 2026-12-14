@@ -4,7 +4,6 @@ import { dirname } from "path";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { forkSessionName, sessionDisplayTitle } from "./session-fork-name";
 import { scanSessionFileInfo } from "./session-list-scanner";
-import { readSubagentRun } from "./subagents";
 import { SIDE_SESSION_NAME } from "./session-family";
 import { writeUnflushedSession } from "./session-file-write";
 import { createSessionToolSelectionEntry, readSessionToolSelection } from "./session-tool-selection";
@@ -132,9 +131,6 @@ export function forkSessionIntoCwd(sourcePath: string, targetCwd: string): { ses
     throw new SessionForkError("cwd-exists", `The session's folder still exists: ${sourceCwd}`);
   }
   const entries = source.getEntries();
-  if (readSubagentRun(entries, "", sourcePath)) {
-    throw new SessionForkError("subagent", "A subagent session cannot be forked");
-  }
   if (readSideRelation(entries)) throw new SessionForkError("side", "A side chat cannot be forked");
   if (!entries.some((entry) => entry.type === "message")) {
     throw new SessionForkError("empty", "Nothing to fork: the session has no messages");
@@ -169,11 +165,6 @@ function copySessionBranch(
   }
 
   const branch = manager.getBranch(leafId);
-  // A copy carrying a subagent's metadata would be read as that subagent and
-  // folded, out of sight, into its parent's family.
-  if (readSubagentRun(branch, "", sourcePath)) {
-    throw new SessionForkError("subagent", "A subagent session cannot be forked");
-  }
   // The same read for a side chat: forking it would leak its parent's context
   // into a visible session (ADR 0007; promote is the intended path).
   if (readSideRelation(branch)) {

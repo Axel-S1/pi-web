@@ -28,7 +28,14 @@ import { TurnWrittenFiles } from "./TurnWrittenFiles";
 import type { WrittenFile } from "@/lib/turn-written-files";
 import type { FileLinkTarget } from "@/lib/file-links";
 import { parseSkillExpansion, skillExpansionToCommand } from "@/lib/slash-display";
-import type { SubagentToolDetails } from "@/lib/subagent-extension";
+// Structural copy of the old pi-web subagent tool's details, so a transcript recorded
+// before the built-in tools were removed still renders its "open tab" button.
+type SubagentToolDetails = {
+  kind: "pi-web-subagent";
+  sessionId: string;
+  profile?: string;
+  description?: string;
+};
 import { CODEMODE_TOOL_NAME, codemodeCalls, codemodeScript, codemodeScriptPreview, stripCodemodeHeader } from "@/lib/codemode-view";
 import { CodemodeCallList } from "./CodemodeToolView";
 import { PluginToolCard } from "./PluginToolCard";
@@ -1291,7 +1298,7 @@ function ToolCallBlock({ block, result, notRun, duration, clock, onOpenSubagent,
         {subagent && onOpenSubagent && (
           <button
             type="button"
-            onClick={() => onOpenSubagent(subagent.sessionId, subagent.description || subagent.profile)}
+            onClick={() => onOpenSubagent(subagent.sessionId, subagent.description || subagent.profile || "")}
             title={t("subagent.openTab")}
             aria-label={t("subagent.openTab")}
             style={{ width: 32, display: "grid", placeItems: "center", border: "none", borderLeft: "1px solid var(--border)", background: "none", color: "var(--text-muted)", cursor: "pointer", flexShrink: 0 }}

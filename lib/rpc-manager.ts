@@ -19,24 +19,8 @@ import type {
   SessionEntry,
   SessionInfo,
   SessionMessageEntry,
-  SubagentSessionStatus,
 } from "./types";
 import { WebPluginHost } from "./web-plugins";
-import {
-  createSubagentExtension,
-  preferPiWebSubagentExtension,
-} from "./subagent-extension";
-import {
-  listSubagentProfiles,
-  hasSubagentResourceSnapshot,
-  readSubagentParentSessionId,
-  readSubagentRun,
-  readSubagentSessionResources,
-  settleOrphanedSubagentStatus,
-  configuredPackageRoots,
-  subagentExtensionLoaderOptions,
-  subagentToolOptions,
-} from "./subagents";
 import {
   hasSideMetadata,
   readSideRelation,
@@ -44,8 +28,6 @@ import {
   sideRequestToolNames,
 } from "./side-session";
 import { createSideChatToolPolicyExtension } from "./side-tool-policy";
-import { createSubagentController, getLiveSubagentStatus } from "./subagent-runtime";
-import { isBuiltInSubagentsEnabled } from "./subagent-settings";
 import { resolveShellTools } from "./powershell-settings";
 import { CHAT_ONLY_RESOURCE_LOADER_OPTIONS, contextFilesSystemPrompt } from "./chat-only";
 import { createExactSystemPromptExtension } from "./exact-system-prompt";
@@ -53,13 +35,9 @@ import { prepareGitBranchSource } from "./extension-frame";
 import {
   createPiWebBuiltinExtensions,
   createSideChatBuiltinExtensions,
-  createSubagentCodemodeExtension,
-  createSubagentMcpExtensions,
 } from "./builtin-extensions";
 import type { DebugMcpHost, DebugSessionLifecycle, DebugWrapperSnapshot } from "./debug-types";
-import { createReadOnlyMcpPolicyExtension, createSubagentMcpPolicyExtension } from "./mcp-read-only-policy";
-import { createSubagentSkillsBinding } from "./subagent-skills";
-import { subagentPromptLoaderOptions } from "./subagent-prompt";
+import { createReadOnlyMcpPolicyExtension } from "./mcp-read-only-policy";
 import { collectStartupIssues, limitStartupNotices } from "./startup-issues";
 import {
   appendClearedSessionToolSelection,
@@ -137,42 +115,6 @@ function registerRpcWrapper(wrapper: AgentSessionWrapper): void {
   registry.set(sessionId, wrapper);
   wrapper.start();
   if (!wrapper.isChatOnly()) wrapper.beginExtensionBinding();
-}
-
-const SUBAGENT_CONTROLLER = createSubagentController({
-  getSession: (sessionId) => getRegistry().get(sessionId),
-  registerSession: (inner, options) => {
-    const wrapper = new AgentSessionWrapper(inner, {
-      ...(options?.exactSystemPrompt !== undefined
-        ? { exactSystemPrompt: options.exactSystemPrompt }
-        : {}),
-      chatOnly: options?.chatOnly,
-      suppressCompletionNotifications: true,
-      onDirectTurnSettled: (aborted) => SUBAGENT_CONTROLLER.settleDirectTurn(inner.sessionId, aborted),
-      ...(options?.mcpHost ? { mcpHost: options.mcpHost } : {}),
-    });
-    registerRpcWrapper(wrapper);
-    return wrapper;
-  },
-  reopenSession: async (sessionId, sessionFile, options) =>
-    (await startRpcSession(sessionId, sessionFile, undefined, {
-      ...(options?.parentModelRuntime ? { parentModelRuntime: options.parentModelRuntime } : {}),
-    })).session,
-  resolveSessionPath,
-  invalidateSessionList: invalidateSessionListCache,
-  isBuiltInSubagentsEnabled,
-});
-
-export function getSubagentRun(sessionId: string) {
-  return SUBAGENT_CONTROLLER.get(sessionId);
-}
-
-export function steerSubagent(sessionId: string, message: string) {
-  return SUBAGENT_CONTROLLER.steer(sessionId, message);
-}
-
-export function abortSubagent(sessionId: string) {
-  return SUBAGENT_CONTROLLER.abort(sessionId);
 }
 
 function getLocks(): Map<string, Promise<{ session: AgentSessionWrapper; realSessionId: string }>> {
@@ -360,9 +302,6 @@ export async function setRpcSessionTools(
       throw refusal("Session not found", 404);
     }
     const manager = SessionManager.open(sessionFile, undefined);
-    if (readSubagentSessionResources(manager.getEntries())) {
-      throw refusal("Subagent tool selection is fixed by its profile", 409);
-    }
     if (hasSideMetadata(manager.getEntries())) {
       throw refusal("Side chat tools are fixed when it is forked", 409);
     }
@@ -374,9 +313,6 @@ export async function setRpcSessionTools(
   }
 
   if (existing.isRunning()) throw refusal("Cannot change tools while the session is running", 409);
-  if (readSubagentSessionResources(existing.inner.sessionManager.getEntries())) {
-    throw refusal("Subagent tool selection is fixed by its profile", 409);
-  }
   if (hasSideMetadata(existing.inner.sessionManager.getEntries())) {
     throw refusal("Side chat tools are fixed when it is forked", 409);
   }
@@ -442,26 +378,6 @@ function runtimeMessageActivityMs(entry: SessionMessageEntry): number | undefine
 }
 
 /**
- * A subagent's status as the session list and viewer show it. Only this process can finish a
- * run, so a running wrapper or the live run map decides; a persisted `running` / `queued` with
- * neither was left by a process that stopped mid-run and reads as `interrupted`, as
- * `get_subagent_result` reports it. Applied per response, never to the cached scan.
- */
-export function subagentDisplayStatus(sessionId: string, persisted: SubagentSessionStatus): SubagentSessionStatus {
-  if (getRegistry().get(sessionId)?.isRunning()) return "running";
-  return getLiveSubagentStatus(sessionId) ?? settleOrphanedSubagentStatus(persisted);
-}
-
-export function withSubagentDisplayStatus(sessions: SessionInfo[]): SessionInfo[] {
-  return sessions.map((session) => {
-    const relation = session.relation;
-    if (relation?.kind !== "subagent") return session;
-    const status = subagentDisplayStatus(session.id, relation.status);
-    return status === relation.status ? session : { ...session, relation: { ...relation, status } };
-  });
-}
-
-/**
  * Return live sessions that should be visible in the session list. Pi delays
  * the first JSONL flush until an assistant message exists, so an accepted new
  * prompt must temporarily be described from its in-memory SessionManager.
@@ -479,8 +395,7 @@ export function getRpcSessionInfos(options: { includeTransient?: boolean } = {})
     const firstUserMessage = messages.find((entry) => entry.message.role === "user");
     const sessionFile = manager.getSessionFile() ?? session.sessionFile;
     const persisted = Boolean(sessionFile && existsSync(sessionFile));
-    const subagent = readSubagentRun(entries, header?.id ?? session.sessionId, sessionFile ?? "");
-    const side = subagent ? null : readSideRelation(entries);
+    const side = readSideRelation(entries);
 
     // An ensure_session call creates an idle, empty runtime while the composer
     // loads commands. Do not leak it into history before a prompt is accepted.
@@ -505,16 +420,7 @@ export function getRpcSessionInfos(options: { includeTransient?: boolean } = {})
       modified: new Date(lastActivityMs).toISOString(),
       messageCount: messages.length,
       firstMessage: catalogFirstMessage(firstUserMessage ? runtimeMessageText(firstUserMessage) || "(no messages)" : "(no messages)"),
-      ...(subagent ? {
-        parentSessionId: subagent.parentSessionId,
-        relation: {
-          kind: "subagent" as const,
-          parentSessionId: subagent.parentSessionId,
-          profile: subagent.profile,
-          description: subagent.description,
-          status: session.isRunning() ? "running" as const : subagent.status,
-        },
-      } : side ? {
+      ...(side ? {
         parentSessionId: side.parentSessionId,
         relation: { kind: "side" as const, ...side },
       } : {}),
@@ -691,13 +597,6 @@ export function getCompletionNotificationSuppressedRpcSessionIds(): string[] {
   return [...ids];
 }
 
-/** The model runtime of a subagent child's parent, while the parent's session is open here. */
-function openParentModelRuntime(entries: readonly SessionEntry[]): ModelRuntime | undefined {
-  const parentId = readSubagentParentSessionId(entries);
-  const parent = parentId ? getRegistry().get(parentId) : undefined;
-  return parent?.isAlive() ? parent.inner.modelRuntime as ModelRuntime : undefined;
-}
-
 /**
  * Get or create an AgentSession for the given session.
  * For new sessions (sessionFile === ""), pi generates its own id.
@@ -755,30 +654,12 @@ export async function startRpcSession(
   }
   const sessionCwd = sessionManager.getCwd();
   const sessionEntries = sessionManager.getEntries();
-  const hasPersistedSubagentSnapshot = sessionFile && hasSubagentResourceSnapshot(sessionEntries);
-  const subagentResources = sessionFile
-    ? readSubagentSessionResources(sessionEntries)
-    : null;
-  if (hasPersistedSubagentSnapshot && !subagentResources) {
-    throw new Error("Invalid subagent resource snapshot");
-  }
-  // A child runs on its parent's model runtime, as at spawn (lib/subagent-runtime.ts): the
-  // parent's model may come from a provider only the parent's extensions registered. A child
-  // whose parent is not open (after a restart) builds its own, as any session does.
-  const parentModelRuntime = subagentResources
-    ? options.parentModelRuntime ?? openParentModelRuntime(sessionEntries)
-    : undefined;
-  const persistedToolNames = subagentResources
-    ? undefined
-    : readSessionToolSelection(sessionEntries);
-  const pinnedToolNames = subagentResources?.tools ?? persistedToolNames ?? requestedToolNames;
-  if (!subagentResources && persistedToolNames === undefined && requestedToolNames !== undefined) {
+  const persistedToolNames = readSessionToolSelection(sessionEntries);
+  const pinnedToolNames = persistedToolNames ?? requestedToolNames;
+  if (persistedToolNames === undefined && requestedToolNames !== undefined) {
     appendSessionToolSelection(sessionManager, requestedToolNames);
   }
-  const subagentLoadsResources = Boolean(
-    subagentResources?.loadExtensions || subagentResources?.loadSkills || subagentResources?.codemode || subagentResources?.mcp,
-  );
-  const chatOnly = pinnedToolNames?.length === 0 && !subagentLoadsResources;
+  const chatOnly = pinnedToolNames?.length === 0;
   // A side chat (ADR 0007) starts as a normal session, or as Chat only, with fewer tools.
   const isSideChat = hasSideMetadata(sessionEntries);
   if (isSideChat && !readSideRelation(sessionEntries)) throw new Error("Invalid side chat metadata");
@@ -799,9 +680,8 @@ export async function startRpcSession(
 
     // Determine which tools to pass based on requested toolNames.
     // Since v0.68.0, session creation expects string[] tool names instead of Tool[] instances.
-    // A subagent's tools come from its snapshot (subagentToolOptions() below).
     let toolsOption: string[] | undefined;
-    if (!subagentResources && selectedToolNames !== undefined) {
+    if (selectedToolNames !== undefined) {
       // toolNames === [] -> "all off" (an empty allow-list disables every tool).
       // Otherwise DO NOT pass a builtin-only allow-list: passing CODING_TOOL_NAMES
       // set allowedToolNames to coding builtins only, which filtered every
@@ -816,13 +696,9 @@ export async function startRpcSession(
     // before the SDK restores the saved model from the session file.
     // Gate untrusted project extensions so opening a repository does not run
     // its .pi/extensions code automatically (see lib/project-trust.ts, #236).
-    const trustReloadOptions = subagentResources
-      ? subagentLoadsResources
-        ? projectTrustReloadOptions(sessionCwd, agentDir)
-        : undefined
-      : chatOnly
-        ? undefined
-        : projectTrustReloadOptions(sessionCwd, agentDir);
+    const trustReloadOptions = chatOnly
+      ? undefined
+      : projectTrustReloadOptions(sessionCwd, agentDir);
     // Trusted only by the folder's decision, as `syncProjectTrust()` reads it: created trusted
     // by default, a session that resolves no trust on load (a subagent that loads no
     // resources, Chat only) read the project settings of a folder never trusted.
@@ -845,44 +721,11 @@ export async function startRpcSession(
     const exactSystemPromptExtension = createExactSystemPromptExtension(() => exactSystemPromptRef.current?.());
     // codemode, tool-search, and mcp, as the pi CLI loads them, and the host that decides
     // which MCP servers the session connects (ADR 0006).
-    const builtins = subagentResources || chatOnly || sideChatTools
+    const builtins = chatOnly || sideChatTools
       ? undefined
       : await createPiWebBuiltinExtensions({ agentDir });
     // A side chat loads only `codemode`, where a normal session loads all three (ADR 0007).
     const sideBuiltins = sideChatTools ? await createSideChatBuiltinExtensions() : [];
-    const subagentCodemode = subagentResources?.codemode
-      ? await createSubagentCodemodeExtension({
-          agentDir,
-          cwd: sessionCwd,
-          projectTrusted: () => settingsManager.isProjectTrusted(),
-        })
-      : undefined;
-    const subagentMcp = subagentResources?.mcp
-      ? await createSubagentMcpExtensions({
-          agentDir,
-          cwd: sessionCwd,
-          projectTrusted: () => settingsManager.isProjectTrusted(),
-          codemode: subagentResources.codemode === true,
-        })
-      : undefined;
-    const subagentExactPrompt = subagentResources
-      ? subagentResources.exactSystemPrompt
-        ?? (chatOnly ? subagentResources.appendSystemPrompt[0] ?? "" : undefined)
-      : undefined;
-    const skillsBinding = subagentResources ? createSubagentSkillsBinding({
-      loadSkills: subagentResources.loadSkills,
-      skills: subagentResources.skills,
-      exactSystemPrompt: subagentExactPrompt,
-    }) : undefined;
-    const subagentExtensionFactories = [
-      // A shared runtime has the provider already, from the parent's own load.
-      ...(parentModelRuntime ? [] : [llamaCppExtension]),
-      ...(subagentCodemode ? [subagentCodemode] : []),
-      ...(subagentMcp && subagentResources
-        ? [...subagentMcp.extensions, createSubagentMcpPolicyExtension(() => subagentResources)]
-        : []),
-      ...(skillsBinding?.loaderOptions.extensionFactories ?? []),
-    ];
     const eventBus = createEventBus();
     const webPlugins = new WebPluginHost(eventBus);
     // Before any wrapper exists: an extension's footer reads the git branch as it is created.
@@ -890,22 +733,11 @@ export async function startRpcSession(
     const services = await createAgentSessionServices({
       cwd: sessionCwd,
       agentDir,
-      ...(parentModelRuntime ? { modelRuntime: parentModelRuntime } : {}),
       settingsManager,
       resourceLoaderOptions: {
         // The web plugin host hears this bus before any extension loads (ADR 0008).
         eventBus,
-        ...(subagentResources
-        ? {
-            ...subagentExtensionLoaderOptions(subagentResources, configuredPackageRoots(sessionCwd, agentDir, settingsManager)),
-            ...skillsBinding!.loaderOptions,
-            extensionFactories: subagentExtensionFactories,
-            ...subagentPromptLoaderOptions({
-              appendSystemPrompt: subagentResources.appendSystemPrompt,
-              exactSystemPrompt: subagentExactPrompt,
-            }),
-          }
-        : chatOnly
+        ...(chatOnly
           ? { ...CHAT_ONLY_RESOURCE_LOADER_OPTIONS, extensionFactories: [exactSystemPromptExtension] }
         : {
             extensionFactories: [
@@ -923,23 +755,14 @@ export async function startRpcSession(
                 settings: settingsManager,
               }),
               createProjectCommandPowerShellExtension({ cwd: sessionCwd }),
-              createSubagentExtension(
-                SUBAGENT_CONTROLLER.extensionRuntime,
-                () => listSubagentProfiles(sessionCwd),
-                isBuiltInSubagentsEnabled,
-              ),
             ],
             extensionsOverride: (base) => preferUserPowerShellExtension(
-              preferUserBashExtension(preferPiWebSubagentExtension(base)),
+              preferUserBashExtension(base),
             ),
           }),
       },
       ...(trustReloadOptions ? { resourceLoaderReloadOptions: trustReloadOptions } : {}),
     });
-    if (subagentResources?.codemode
-      && !services.resourceLoader.getExtensions().extensions.some((extension) => extension.tools.has("codemode"))) {
-      throw new Error("Code mode is unavailable: builtin:codemode was not registered");
-    }
     const enabledModels = services.settingsManager.getEnabledModels();
     const scope = await resolveVisibleModels(services.modelRuntime, enabledModels);
     // A provider an extension registers only at session_start (lib/deferred-provider-models.ts)
@@ -1029,30 +852,25 @@ export async function startRpcSession(
       ...(startupModel ? { model: startupModel } : {}),
       ...(initial?.thinkingLevel ? { thinkingLevel: initial.thinkingLevel } : {}),
       ...(scope.scopedModels.length > 0 ? { scopedModels: [...scope.scopedModels] } : {}),
-      ...(subagentResources
-        ? subagentToolOptions(subagentResources)
-        : toolsOption !== undefined ? { tools: toolsOption } : {}),
+      ...(toolsOption !== undefined ? { tools: toolsOption } : {}),
     });
 
     // A pinned selection replaces only the coding tools of the SDK's initial loadout, which
     // already holds the extension tools pi activates on registration and whatever
     // `defaultTools` names (such as `+codemode`), so installed extensions stay usable in
     // Pi Web just like in the `pi` CLI.
-    if (!subagentResources && !chatOnly) {
+    if (!chatOnly) {
       const initialToolNames = inner.getActiveToolNames();
       inner.setActiveToolsByName(
         resolveActiveToolNames(inner, selectedToolNames ?? initialToolNames, initialToolNames),
       );
     }
 
-    skillsBinding?.setActiveToolsGetter(() => inner.getActiveToolNames());
-    const exactSystemPrompt = subagentResources
-      ? skillsBinding!.getExactSystemPrompt
-      : chatOnly
-        ? () => contextFilesSystemPrompt(inner.resourceLoader.getAgentsFiles().agentsFiles)
-        : undefined;
+    const exactSystemPrompt = chatOnly
+      ? () => contextFilesSystemPrompt(inner.resourceLoader.getAgentsFiles().agentsFiles)
+      : undefined;
     exactSystemPromptRef.current = exactSystemPrompt;
-    const mcpHost = builtins?.mcpHost ?? subagentMcp?.mcpHost;
+    const mcpHost = builtins?.mcpHost;
     const startupIssues = collectStartupIssues({
       diagnostics: services.diagnostics,
       modelsJsonError: services.modelRuntime.getError(),
@@ -1091,7 +909,7 @@ export async function startRpcSession(
       : undefined;
     const wrapper = new AgentSessionWrapper(inner, {
       webPlugins,
-      rememberWebCards: !chatOnly && !subagentResources && !isSideChat,
+      rememberWebCards: !chatOnly && !isSideChat,
       exactSystemPrompt,
       chatOnly,
       onAgentRunComplete: (completedSessionId, sessionName) => {
@@ -1099,15 +917,12 @@ export async function startRpcSession(
           console.error("[pi-web] failed to send completion push:", error instanceof Error ? error.message : error);
         });
       },
-      suppressCompletionNotifications: Boolean(subagentResources) || isSideChat,
-      ...(subagentResources
-        ? { onDirectTurnSettled: (aborted: boolean) => SUBAGENT_CONTROLLER.settleDirectTurn(inner.sessionId, aborted) }
-        : {}),
+      suppressCompletionNotifications: isSideChat,
       ...(mcpHost ? { mcpHost } : {}),
       ...(chatOnlyExtensionModel ? { chatOnlyExtensionModel } : {}),
       sideChat: isSideChat,
-      // A subagent's or side chat's tab would say again what its parent's page said.
-      ...(subagentResources || isSideChat ? {} : { startupIssues: limitStartupNotices(startupIssues) }),
+      // A side chat's tab would say again what its parent's page said.
+      ...(isSideChat ? {} : { startupIssues: limitStartupNotices(startupIssues) }),
       ...(switchToDeferredModel && deferredModel
         ? {
           afterSessionStart: switchToDeferredModel,

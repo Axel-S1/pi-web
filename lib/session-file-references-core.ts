@@ -1,9 +1,7 @@
-import type { SUBAGENT_CONTROL_TOOL_NAMES } from "./subagents";
 import type { SessionEntry, ToolResultMessage } from "./types";
 
-// Spelled out rather than imported: subagents.ts loads the SDK, and this module stays
-// importable on its own. The type rejects a name subagents.ts no longer registers.
-const SUBAGENT_TOOL_NAMES: ReadonlyArray<typeof SUBAGENT_CONTROL_TOOL_NAMES[number]> = [
+// Spelled out: this module stays importable on its own, without loading the SDK.
+const SUBAGENT_TOOL_NAMES: readonly string[] = [
   "Agent",
   "get_subagent_result",
   "steer_subagent",

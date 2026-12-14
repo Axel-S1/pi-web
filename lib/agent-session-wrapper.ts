@@ -34,10 +34,8 @@ import type { SlashCommandInfo } from "@earendil-works/pi-coding-agent";
 import type { AgentSessionLike, ExtensionUiContextLike, ToolInfo } from "./pi-types";
 import type { ExtensionUiRequest, ExtensionUiResponse, SessionMessageEntry } from "./types";
 import { WebPluginHost } from "./web-plugins";
-import { readSubagentSessionResources, SUBAGENT_CONTROL_TOOL_NAMES } from "./subagents";
 import { hasSideMetadata } from "./side-session";
 import { SIDE_SESSION_NAME, sideChatNameFrom } from "./session-family";
-import { getLiveSubagentStatus, hasUnsettledSubagentRun } from "./subagent-runtime";
 import { resolveShellTools } from "./powershell-settings";
 import type { McpHost } from "./mcp-host";
 import type { DebugMcpHost, DebugWrapperSnapshot } from "./debug-types";
@@ -124,8 +122,6 @@ type AgentSessionWrapperOptions = {
   chatOnly?: boolean;
   onAgentRunComplete?: AgentRunCompleteListener;
   suppressCompletionNotifications?: boolean;
-  /** A subagent's wrapper: a run ended and nothing is left to do. */
-  onDirectTurnSettled?: (aborted: boolean) => void;
   /** Connects the session's MCP servers before a prompt starts a run, and lets go of them when it closes (lib/mcp-host.ts). */
   mcpHost?: WrapperMcpHost;
   /** Chat only: the extension-provided model the session wanted, named when a prompt finds no model. */
@@ -279,11 +275,6 @@ export interface RpcSessionStartOptions {
   initialModel?: { provider: string; modelId: string };
   allowInitialModelFallback?: boolean;
   thinkingLevel?: ThinkingLevel;
-  /**
-   * A subagent child's parent's model runtime, which the child runs on as at spawn. Without it,
-   * a child whose parent is open takes the parent's from the registry.
-   */
-  parentModelRuntime?: ModelRuntime;
 }
 
 export const CODING_TOOL_NAMES = ["read", "bash", "powershell", "edit", "write", "grep", "find", "ls"];
@@ -299,7 +290,7 @@ const EXTENSION_MODE = "tui" as const;
 // Tools that belong to the session, not to a branch of it: the ones that reach other tools,
 // and pi-web's subagent tools, which the built-in subagent setting switches on for the whole
 // session. Navigation keeps them although the target branch was recorded without them.
-const SESSION_TOOL_NAMES = new Set<string>(["codemode", "tool_search", ...SUBAGENT_CONTROL_TOOL_NAMES]);
+const SESSION_TOOL_NAMES = new Set<string>(["codemode", "tool_search"]);
 
 /**
  * The active tools for a coding tool selection. The selection replaces only the coding
@@ -383,7 +374,6 @@ export class AgentSessionWrapper {
   private readonly exactSystemPrompt?: () => string;
   private readonly chatOnly: boolean;
   private readonly onAgentRunComplete?: AgentRunCompleteListener;
-  private readonly onDirectTurnSettled?: (aborted: boolean) => void;
   private readonly suppressCompletionNotifications: boolean;
   private readonly mcpHost?: WrapperMcpHost;
   private readonly chatOnlyExtensionModel?: { provider: string; id: string };
@@ -464,7 +454,6 @@ export class AgentSessionWrapper {
       rememberWebCards: options.rememberWebCards === true,
     });
     this.onAgentRunComplete = options.onAgentRunComplete;
-    this.onDirectTurnSettled = options.onDirectTurnSettled;
     this.suppressCompletionNotifications = options.suppressCompletionNotifications ?? false;
     this.mcpHost = options.mcpHost;
     this.chatOnlyExtensionModel = options.chatOnlyExtensionModel;
@@ -746,8 +735,7 @@ export class AgentSessionWrapper {
         : event;
       this.emit(
         liveEvent.type === "message_end" ? this.withTranscriptNotices(liveEvent)
-          : liveEvent.type === "agent_settled" ? this.withSubagentsActive(liveEvent)
-            : liveEvent,
+          : liveEvent,
       );
       if (event.type === "message_end") this.announceUserMessageEntry(event.message);
       if (event.type === "agent_settled") this.notifyAgentRunCompleteIfIdle();
@@ -845,16 +833,8 @@ export class AgentSessionWrapper {
   private notifyAgentRunCompleteIfIdle(): void {
     if (!this.agentRunNeedsCompletion || this.isRunning()) return;
     this.agentRunNeedsCompletion = false;
-    try {
-      this.onDirectTurnSettled?.(this.lastRunAborted);
-    } catch (error) {
-      console.error("[pi-web] could not settle the subagent turn:", error instanceof Error ? error.message : error);
-    }
     // A stopped run did not finish a task, as pi's own status reporting has it: nothing to announce.
     if (this.suppressCompletionNotifications || this.lastRunAborted) return;
-    // A subagent of this session is still at work: each report starts a run here, and the run
-    // after the last one is the end of the task (#1434).
-    if (hasUnsettledSubagentRun(this.sessionId)) return;
     try {
       this.onAgentRunComplete?.(this.sessionId, this.inner.sessionManager.getSessionName());
     } catch (error) {
@@ -867,12 +847,7 @@ export class AgentSessionWrapper {
    * `subagentsActive` while a subagent under this session can still start another run here.
    */
   private promptDoneEvent(): Extract<PiWebAgentEvent, { type: "prompt_done" }> {
-    return this.withSubagentsActive({ type: "prompt_done", ...(this.lastRunAborted ? { aborted: true as const } : {}) });
-  }
-
-  /** The end of a run of this session's, marked when its subagents keep the task going: no chime yet. */
-  private withSubagentsActive<E extends { type: "prompt_done" | "agent_settled" }>(event: E): E & { subagentsActive?: true } {
-    return hasUnsettledSubagentRun(this.sessionId) ? { ...event, subagentsActive: true } : event;
+    return { type: "prompt_done", ...(this.lastRunAborted ? { aborted: true as const } : {}) };
   }
 
   /** Parked prompts as queue rows: a plain one is a steer, as the TUI parks Enter during compaction. */
@@ -1212,16 +1187,14 @@ export class AgentSessionWrapper {
     if (result.cancelled || this.chatOnly) return { cancelled: result.cancelled };
 
     const entries = this.inner.sessionManager.getEntries();
-    if (!readSubagentSessionResources(entries)) {
-      const activeAfter = this.inner.getActiveToolNames();
-      const isToolChanged = activeBefore.length !== activeAfter.length
-        || activeBefore.some((name) => !activeAfter.includes(name));
-      if (isToolChanged) {
-        this.setActiveToolSelection(
-          readSessionToolSelection(entries) ?? activeAfter,
-          [...activeAfter, ...activeBefore.filter((name) => SESSION_TOOL_NAMES.has(name))],
-        );
-      }
+    const activeAfter = this.inner.getActiveToolNames();
+    const isToolChanged = activeBefore.length !== activeAfter.length
+      || activeBefore.some((name) => !activeAfter.includes(name));
+    if (isToolChanged) {
+      this.setActiveToolSelection(
+        readSessionToolSelection(entries) ?? activeAfter,
+        [...activeAfter, ...activeBefore.filter((name) => SESSION_TOOL_NAMES.has(name))],
+      );
     }
     return { cancelled: false };
   }
@@ -1353,9 +1326,7 @@ export class AgentSessionWrapper {
     this.idleDeadlineAt = this.idleLastResetAt + timeoutMs;
     this.idleTimer = setTimeout(() => {
       this.idleDeadlineAt = null;
-      // A subagent run that waits for a slot (or its MCP servers) holds this SDK session and will
-      // prompt it: disposing it now would leave that run on a dead session that records nothing (#1590).
-      if (!this.forceShutdownOnIdle && (this.isRunning() || getLiveSubagentStatus(this.sessionId) !== undefined || hasActiveSessionLivenessProvider({
+      if (!this.forceShutdownOnIdle && (this.isRunning() || hasActiveSessionLivenessProvider({
         sessionId: this.sessionId,
         sessionFile: this.sessionFile || undefined,
       }))) {

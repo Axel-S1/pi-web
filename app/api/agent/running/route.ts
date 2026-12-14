@@ -6,7 +6,6 @@ import {
   getRunningRpcSessionIds,
 } from "@/lib/rpc-manager";
 import { getSessionUiStateRevision } from "@/lib/session-ui-state";
-import { getSessionIdsWithUnsettledSubagentRuns } from "@/lib/subagent-runtime";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +23,7 @@ export async function GET() {
       runningSessionIds: getRunningRpcSessionIds(),
       awaitingInputSessionIds: getAwaitingInputRpcSessionIds(),
       completionNotificationSuppressedSessionIds: getCompletionNotificationSuppressedRpcSessionIds(),
-      subagentsActiveSessionIds: getSessionIdsWithUnsettledSubagentRuns(),
+      subagentsActiveSessionIds: [],
       sessionUiStateRevision: getSessionUiStateRevision(),
       serverNow: Date.now(),
     },

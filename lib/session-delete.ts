@@ -16,7 +16,7 @@
 import { readdirSync, readFileSync, unlinkSync } from "fs";
 import { dirname, join } from "path";
 import { writeSessionFileAtomicSync } from "./atomic-file";
-import { abortSubagent, getRpcSession, getRpcSessionInfos, getRunningRpcSessionIds } from "./rpc-manager";
+import { getRpcSession, getRpcSessionInfos, getRunningRpcSessionIds } from "./rpc-manager";
 import {
   invalidateSessionListCache,
   invalidateSessionManagerCache,
@@ -28,7 +28,6 @@ import {
 } from "./session-reader";
 import { sessionPathKey } from "./session-path";
 import { forgetSessionUiState } from "./session-ui-state";
-import { readSubagentRun, SUBAGENT_META_TYPE } from "./subagents";
 import { readSideRelation } from "./side-session";
 import type { SessionEntry } from "./types";
 import { errorMessage } from "./errors";
@@ -109,12 +108,6 @@ export async function deleteSessions(
           const entries = lines.slice(1).flatMap((line) => {
             try { return [JSON.parse(line) as SessionEntry]; } catch { return []; }
           });
-          const subagent = readSubagentRun(entries, header.id, childPath);
-          if (subagent) {
-            addChild(childrenByParent, subagent.parentSessionId, header.id);
-            sessionPaths.set(header.id, childPath);
-            continue;
-          }
           const side = readSideRelation(entries);
           if (side) {
             addChild(childrenByParent, side.parentSessionId, header.id);
@@ -206,30 +199,6 @@ export async function deleteSessions(
             // Rewrite header with new parentSession
             header.parentSession = parentSessionPath;
             lines[0] = JSON.stringify(header);
-            if (parentSessionPath && parentSessionId) {
-              for (let index = 1; index < lines.length; index += 1) {
-                let entry: { type?: string; customType?: string; data?: unknown };
-                try {
-                  entry = JSON.parse(lines[index]);
-                } catch {
-                  continue;
-                }
-                if (
-                  entry.type !== "custom"
-                  || entry.customType !== SUBAGENT_META_TYPE
-                  || typeof entry.data !== "object"
-                  || entry.data === null
-                  || Array.isArray(entry.data)
-                ) continue;
-                entry.data = {
-                  ...entry.data,
-                  parentSessionId,
-                  parentSessionPath,
-                };
-                lines[index] = JSON.stringify(entry);
-                break;
-              }
-            }
             // Atomic: a process killed mid-write must not leave the child truncated.
             writeSessionFileAtomicSync(childPath, lines.join("\n"));
           } catch { /* skip malformed */ }
@@ -239,7 +208,6 @@ export async function deleteSessions(
   }
 
   for (const deletedId of deletedSessionIds) {
-    try { await abortSubagent(deletedId); } catch { /* ordinary session, idle or completed */ }
     await getRpcSession(deletedId)?.shutdown();
   }
   for (const [deletedId, deletedPath] of deletedPaths) {

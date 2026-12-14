@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { noteRunningPoll } from "@/lib/page-debug";
 import { createServerClock } from "@/lib/unread-markers";
 import type { SessionInfo } from "@/lib/types";
 
@@ -183,20 +182,14 @@ export function useSessionCatalog({ refreshKey, noteUiRevision, onSessionsLoaded
       const current = new AbortController();
       controller?.abort();
       controller = current;
-      // The debug panel's record of this poll (noteRunningPoll() in the finally): the request
-      // alone, up to its answer, without the session-list reload that may follow.
       const startedAt = Date.now();
       let answeredAt: number | null = null;
-      let outcome: "ok" | "error" | "aborted" = "error";
-      let httpStatus: number | null = null;
       try {
         const res = await fetch("/api/agent/running", {
           cache: "no-store",
           signal: current.signal,
         });
-        httpStatus = res.status;
         if (!res.ok) return;
-        outcome = "ok";
         const data = await res.json() as {
           sessionListVersion: number;
           runningSessionIds?: string[];
@@ -241,12 +234,9 @@ export function useSessionCatalog({ refreshKey, noteUiRevision, onSessionsLoaded
         applyRunning();
       } catch {
         // Keep the last known state; the next visible-tab poll retries.
-        outcome = current.signal.aborted ? "aborted" : "error";
       } finally {
         if (controller === current) controller = null;
         schedule();
-        // Assignments only, after the next poll is scheduled: it cannot change how polling goes on.
-        noteRunningPoll(startedAt, outcome, httpStatus, answeredAt);
       }
     };
 

@@ -10,7 +10,6 @@ import { subscribeFontPreferences } from "@/hooks/useFontPreferences";
 import { shortenPath } from "@/lib/display-path";
 import { readFontWeight } from "@/lib/font-preferences";
 import { createTerminalWriter, terminalRequest } from "@/lib/terminal-client";
-import { pageId, trackEventSource } from "@/lib/page-debug";
 import { applyTerminalModifiers, terminalExtraKeySequence, type TerminalExtraKey } from "@/lib/terminal-extra-keys";
 import type { TerminalEvent } from "@/lib/terminal-manager";
 import { TERMINAL_XTERM_THEMES } from "@/lib/terminal-theme";
@@ -160,10 +159,9 @@ export function TerminalPanel({ tab, active, onNew, onRestart, onClosed, onClose
     const connect = () => {
       if (disposed || exited || !navigator.onLine) return;
       events?.close();
-      // `holder`: the page, for the Debug panel's connected pages.
-      const query = new URLSearchParams({ holder: pageId() });
+      const query = new URLSearchParams();
       if (offset !== undefined) query.set("after", String(offset));
-      events = trackEventSource("terminal", new EventSource(`/api/terminal/${encodeURIComponent(id)}/events?${query}`), cwd);
+      events = new EventSource(`/api/terminal/${encodeURIComponent(id)}/events?${query}`);
       events.onmessage = (message) => {
         const event = JSON.parse(message.data) as TerminalEvent;
         if (event.type === "output") {

@@ -8,8 +8,6 @@ import {
   type SessionLeaseReply,
 } from "@/lib/agent-event-connection";
 import { AGENT_EVENT_HEARTBEAT_MS } from "@/lib/agent-event-wire";
-import type { DebugClientLease, DebugClientSession, DebugEventConnectionSnapshot, DebugStreamCloseReason } from "@/lib/debug-types";
-import { pageId, peekPageId, trackEventSource } from "@/lib/page-debug";
 import { HIDDEN_PAGE_GRACE_MS } from "@/hooks/usePageHidden";
 
 // A session's event stream in the page, and the lease that keeps the session
@@ -63,8 +61,6 @@ export interface UseSessionEventStreamOptions {
   checkGraceEnd: (sid: string, isCurrent: () => boolean) => Promise<EventStreamGraceCheck>;
   /** A released stream opened again, or a dropped one reconnected: read what it missed. */
   onReattached: (sid: string) => void;
-  /** Registers the debug panel's reader of this page's stream and lease. */
-  onDebugSnapshotReaderChange?: (reader: (() => DebugClientSession) | null) => void;
 }
 
 export function useSessionEventStream(options: UseSessionEventStreamOptions) {
@@ -72,7 +68,6 @@ export function useSessionEventStream(options: UseSessionEventStreamOptions) {
     selectedSessionId, idle,
     sessionIdRef, sessionPropIdRef, endedSessionRef, sessionHookMountedRef,
     agentRunningRef, bashRunningRef, isCompactingRef, extensionUiCountRef,
-    onDebugSnapshotReaderChange,
   } = options;
   // The latest callbacks, read when they are called: the connection and timers outlive a render.
   const callbacksRef = useRef(options);
@@ -91,13 +86,6 @@ export function useSessionEventStream(options: UseSessionEventStreamOptions) {
   const [reattachCount, setReattachCount] = useState(0);
   // The lease request in flight: the renewal tick and the release check share it.
   const leaseRequestRef = useRef<{ sid: string; promise: Promise<SessionLeaseOutcome> } | null>(null);
-  // What the debug panel reads (readDebugSnapshot below): written beside the
-  // timers and requests they describe, read by nothing that decides anything.
-  const leaseDebugRef = useRef<Pick<DebugClientLease, "renewStartedAt" | "inFlightSince" | "requests" | "unanswered" | "errors" | "last">>({
-    renewStartedAt: null, inFlightSince: null, requests: 0, unanswered: 0, errors: 0, last: null,
-  });
-  const releaseDebugRef = useRef<{ count: number; lastAt: number | null }>({ count: 0, lastAt: null });
-  const reattachDebugRef = useRef<DebugClientSession["reattached"]>({ count: 0, lastAt: null, lastReason: null });
   const hiddenReleaseDueAtRef = useRef<number | null>(null);
 
   // Whether the page wants the stream of `sid` open: the connection asks it
@@ -115,11 +103,7 @@ export function useSessionEventStream(options: UseSessionEventStreamOptions) {
 
   if (!eventConnectionRef.current) {
     eventConnectionRef.current = new AgentEventConnection({
-      createSource: (sid) => trackEventSource(
-        "agent",
-        new EventSource(`/api/agent/${encodeURIComponent(sid)}/events?holder=${encodeURIComponent(pageId())}`),
-        sid,
-      ),
+      createSource: (sid) => new EventSource(`/api/agent/${encodeURIComponent(sid)}/events`),
       // The wire boundary: the stream's JSON is the server's `AgentWireEvent`.
       onEvent: (event) => callbacksRef.current.onEvent(event),
       // A dropped stream lost every event sent until it reconnected: a tool's
@@ -148,9 +132,8 @@ export function useSessionEventStream(options: UseSessionEventStreamOptions) {
     }
   }, []);
 
-  // `reason` only labels the close for the debug panel.
-  const closeEvents = useCallback((reason?: DebugStreamCloseReason) => {
-    eventConnectionRef.current?.close(reason);
+  const closeEvents = useCallback(() => {
+    eventConnectionRef.current?.close();
   }, []);
 
   const ensureEventsConnected = useCallback((sid: string) => (
@@ -179,7 +162,7 @@ export function useSessionEventStream(options: UseSessionEventStreamOptions) {
       // Read at cleanup, not at mount: once the one connection serves another
       // session, closing it would cut that session's stream.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-      if (sessionIdRef.current === sid) eventConnectionRef.current?.close("deselected");
+      if (sessionIdRef.current === sid) eventConnectionRef.current?.close();
     };
   }, [maintainEventsConnected, selectedSessionId, sessionHookMountedRef, sessionIdRef]);
 
@@ -217,7 +200,7 @@ export function useSessionEventStream(options: UseSessionEventStreamOptions) {
       graceActiveRef.current = false;
       graceTimerRef.current = null;
       graceDueAtRef.current = null;
-      if (outcome === "close") closeEvents("grace_end");
+      if (outcome === "close") closeEvents();
     };
     checkAfter(EVENT_STREAM_IDLE_GRACE_MS);
   }, [cancelEventStreamGrace, closeEvents, sessionIdRef, sessionPropIdRef]);
@@ -240,7 +223,7 @@ export function useSessionEventStream(options: UseSessionEventStreamOptions) {
         && !agentRunningRef.current
         && !bashRunningRef.current
       ) {
-        eventConnectionRef.current?.close("grace_end");
+        eventConnectionRef.current?.close();
       }
     }
   }, [agentRunningRef, bashRunningRef, extensionUiCountRef, sessionHookMountedRef, sessionIdRef, sessionPropIdRef]);
@@ -256,14 +239,9 @@ export function useSessionEventStream(options: UseSessionEventStreamOptions) {
     const timeout = setTimeout(() => controller.abort(), SESSION_LEASE_TIMEOUT_MS);
     const request: { sid: string; promise: Promise<SessionLeaseOutcome> } = { sid, promise: Promise.resolve(null) };
     request.promise = (async (): Promise<SessionLeaseOutcome> => {
-      let httpStatus: number | null = null;
       let result: SessionLeaseOutcome = null;
-      const startedAt = Date.now();
-      leaseDebugRef.current.inFlightSince = startedAt;
-      leaseDebugRef.current.requests += 1;
       try {
         const response = await fetch(sessionLeaseUrl(sid), { method: "POST", cache: "no-store", signal: controller.signal });
-        httpStatus = response.status;
         result = response.ok ? await response.json() as SessionLeaseReply : null;
         return result;
       } catch (error) {
@@ -274,27 +252,6 @@ export function useSessionEventStream(options: UseSessionEventStreamOptions) {
       } finally {
         clearTimeout(timeout);
         if (leaseRequestRef.current === request) leaseRequestRef.current = null;
-        // The debug panel's record of it; whatever the reply holds, it cannot throw from here.
-        try {
-          const lease = leaseDebugRef.current;
-          const at = Date.now();
-          const outcome = result === "unanswered" ? "unanswered" : result === null ? "error" : "reply";
-          if (outcome === "unanswered") lease.unanswered += 1;
-          if (outcome === "error") lease.errors += 1;
-          const reply = typeof result === "object" && result !== null ? result : null;
-          lease.inFlightSince = null;
-          lease.last = {
-            at,
-            durationMs: Math.max(0, at - startedAt),
-            outcome,
-            httpStatus,
-            reply: reply && {
-              running: reply.running === true,
-              awaitingInput: reply.awaitingInput === true,
-              subagentsActive: reply.subagentsActive === true,
-            },
-          };
-        } catch {}
       }
     })();
     leaseRequestRef.current = request;
@@ -337,8 +294,7 @@ export function useSessionEventStream(options: UseSessionEventStreamOptions) {
         return;
       }
       releasedRef.current = true;
-      releaseDebugRef.current = { count: releaseDebugRef.current.count + 1, lastAt: Date.now() };
-      closeEvents("released");
+      closeEvents();
     };
     const arm = () => {
       if (timer !== null) return;
@@ -372,7 +328,6 @@ export function useSessionEventStream(options: UseSessionEventStreamOptions) {
   const reattachEventStream = useCallback((sid: string, reason: "visible" | "activity") => {
     if (!releasedRef.current || endedSessionRef.current === sid) return;
     releasedRef.current = false;
-    reattachDebugRef.current = { count: reattachDebugRef.current.count + 1, lastAt: Date.now(), lastReason: reason };
     setReattachCount((count) => count + 1);
     if (!sessionHookMountedRef.current || sessionIdRef.current !== sid || sessionPropIdRef.current !== sid) return;
     maintainEventsConnected(sid);
@@ -391,7 +346,6 @@ export function useSessionEventStream(options: UseSessionEventStreamOptions) {
     const sid = selectedSessionId;
     if (!sid) return;
     let disposed = false;
-    const leaseDebug = leaseDebugRef.current;
     const renew = async () => {
       const reply = await requestLease(sid);
       if (disposed || document.visibilityState !== "hidden") return;
@@ -399,7 +353,6 @@ export function useSessionEventStream(options: UseSessionEventStreamOptions) {
     };
     void renew();
     const interval = setInterval(() => void renew(), SESSION_LEASE_RENEW_INTERVAL_MS);
-    leaseDebug.renewStartedAt = Date.now();
     const onVisibilityChange = () => {
       if (document.visibilityState !== "visible") return;
       reattachEventStream(sid, "visible");
@@ -410,58 +363,11 @@ export function useSessionEventStream(options: UseSessionEventStreamOptions) {
     return () => {
       disposed = true;
       clearInterval(interval);
-      leaseDebug.renewStartedAt = null;
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [reattachEventStream, requestLease, selectedSessionId]);
 
-  // The debug panel's view of this page's stream and lease, read on its own
-  // clock. Refs and plain copies only: it requests, opens, arms and renders nothing.
-  const readDebugSnapshot = useCallback((): DebugClientSession => {
-    let connection: DebugEventConnectionSnapshot | null = null;
-    try {
-      // A connection built before a hot reload may lack snapshot().
-      connection = eventConnectionRef.current?.snapshot?.() ?? null;
-    } catch {
-      connection = null;
-    }
-    const sid = sessionIdRef.current;
-    const lease = leaseDebugRef.current;
-    const reattached = reattachDebugRef.current;
-    return {
-      pageId: peekPageId(),
-      sessionId: sid,
-      selectedSessionId: sessionPropIdRef.current,
-      mounted: sessionHookMountedRef.current,
-      wantsStream: sid !== null && wantsEventStream(sid),
-      connection,
-      released: { active: releasedRef.current, ...releaseDebugRef.current },
-      reattached: { ...reattached },
-      hiddenReleaseDueAt: hiddenReleaseDueAtRef.current,
-      hiddenGraceMs: HIDDEN_PAGE_GRACE_MS,
-      graceDueAt: graceDueAtRef.current,
-      run: {
-        agentRunning: agentRunningRef.current,
-        bashRunning: bashRunningRef.current,
-        compacting: isCompactingRef.current,
-        dialogs: extensionUiCountRef.current,
-      },
-      lease: {
-        renewIntervalMs: SESSION_LEASE_RENEW_INTERVAL_MS,
-        renewStartedAt: lease.renewStartedAt,
-        inFlightSince: lease.inFlightSince,
-        requests: lease.requests,
-        unanswered: lease.unanswered,
-        errors: lease.errors,
-        last: lease.last && { ...lease.last, reply: lease.last.reply && { ...lease.last.reply } },
-      },
-    };
-  }, [agentRunningRef, bashRunningRef, extensionUiCountRef, isCompactingRef, sessionHookMountedRef, sessionIdRef, sessionPropIdRef, wantsEventStream]);
 
-  useEffect(() => {
-    onDebugSnapshotReaderChange?.(readDebugSnapshot);
-    return () => onDebugSnapshotReaderChange?.(null);
-  }, [readDebugSnapshot, onDebugSnapshotReaderChange]);
 
   return {
     ensureEventsConnected,

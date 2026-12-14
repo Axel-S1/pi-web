@@ -1,4 +1,3 @@
-import type { DebugClientSession } from "./debug-types";
 import type { SessionStatsInfo } from "./pi-types";
 import type { ToolEntry } from "./tool-presets";
 import type { SessionTreeNode } from "./types";
@@ -29,13 +28,11 @@ export interface ChatToolbarActions {
   changeLeaf(leafId: string | null): void;
   /** Starts the session if it has to, and loads its system prompt and tools. */
   loadSystemInfo(): Promise<void>;
-  /** The debug panel's read of the chat's stream and lease. */
-  readDebugSnapshot(): DebugClientSession;
 }
 
 /**
  * The main chat's side of the page's toolbar (the branch navigator, the system prompt and tools
- * panels, session info and usage, the debug panel), handed to AppShell once: the chat sets the
+ * panels, and session info and usage), handed to AppShell once: the chat sets the
  * state as it changes and its actions as they are made; the toolbar subscribes to the state and
  * calls the actions. One per chat, which remounts per session, so a new session's toolbar
  * starts empty.
@@ -50,7 +47,6 @@ export interface ChatToolbarFeed {
   changeLeaf(leafId: string | null): void;
   /** Loads the system prompt and tools unless a load is under way; `systemInfoLoading` while it runs. */
   loadSystemInfo(): void;
-  readonly debugSnapshotReader: (() => DebugClientSession) | null;
   /** An auto-named session's title, shown in Session info until the chat's stats next change. */
   renameSession(sessionId: string, name: string): void;
 }
@@ -108,9 +104,6 @@ export function createChatToolbarFeed(): ChatToolbarFeed {
       }).finally(() => {
         if (systemInfoLoadId === loadId) update({ systemInfoLoading: false });
       });
-    },
-    get debugSnapshotReader() {
-      return actions.readDebugSnapshot ?? null;
     },
     renameSession(sessionId, name) {
       const stats = state.sessionStats;

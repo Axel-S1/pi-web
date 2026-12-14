@@ -38,14 +38,12 @@ import { hasSideMetadata } from "./side-session";
 import { SIDE_SESSION_NAME, sideChatNameFrom } from "./session-family";
 import { resolveShellTools } from "./powershell-settings";
 import type { McpHost } from "./mcp-host";
-import type { DebugMcpHost, DebugWrapperSnapshot } from "./debug-types";
 import { mcpPromptPreparation, type McpCommandCandidate } from "./mcp-command";
 import { isNestedToolExecutionEvent, liveToolExecutionEvent, parallelToolCallIds } from "./agent-event-wire";
 import { collectStartupIssues, extensionErrorMessage, limitStartupNotices, type StartupIssue } from "./startup-issues";
 import { collectLiveAssistantNotices, readNoticeSettings, shownNotices, withSessionPrices } from "./transcript-notices-server";
 import { readSessionToolSelection } from "./session-tool-selection";
 import { ExtensionUiHost } from "./extension-ui-host";
-import { recordSessionClosed } from "./rpc-session-lifecycle";
 
 // AgentSessionWrapper: one pi AgentSession as pi-web runs it (commands, events,
 // extension UI, idle shutdown). lib/rpc-manager.ts keeps the registry of live
@@ -107,8 +105,7 @@ type ExtensionCommandContextActionsLike = {
   reload: () => Promise<void>;
 };
 
-// `debugSnapshot` is optional: a host built before a hot reload lacks it.
-type WrapperMcpHost = Pick<McpHost, "prepareForPrompt" | "dispose"> & Partial<Pick<McpHost, "debugSnapshot">>;
+type WrapperMcpHost = Pick<McpHost, "prepareForPrompt" | "dispose">;
 
 type AgentSessionWrapperOptions = {
   /**
@@ -409,18 +406,6 @@ export class AgentSessionWrapper {
   // Set when shutdown() starts. The SDK session stays usable until destroy(),
   // but lookups must treat the wrapper as gone from this point on.
   private closing = false;
-  // Bookkeeping for the debug panel (getDebugSnapshot()): times and type names only, written
-  // beside the code they describe and read nowhere else.
-  private readonly createdAt = Date.now();
-  private startedAt: number | null = null;
-  private closingAt: number | null = null;
-  // When the armed idle timer fires; idleTimer itself is never set back to null.
-  private idleDeadlineAt: number | null = null;
-  private idleLastResetAt: number | null = null;
-  private lastEventType: string | null = null;
-  private lastEventAt: number | null = null;
-  private lastCommandType: string | null = null;
-  private lastCommandAt: number | null = null;
 
   constructor(
     public readonly inner: AgentSessionLike,
@@ -640,72 +625,10 @@ export class AgentSessionWrapper {
     return this.suppressCompletionNotifications;
   }
 
-  /**
-   * What the debug panel shows of this wrapper: its fields and the SDK's plain getters, as
-   * counts, flags and times. Never send(): that moves the idle timer, waits for extensions and
-   * renders the system prompt.
-   */
-  getDebugSnapshot(): DebugWrapperSnapshot {
-    const inner = this.inner;
-    return {
-      sessionId: this.sessionId,
-      state: this.isAlive() ? "alive" : "closing",
-      stale: false,
-      subagent: this.suppressCompletionNotifications,
-      chatOnly: this.chatOnly,
-      createdAt: this.createdAt,
-      startedAt: this.startedAt,
-      closingAt: this.closingAt,
-      extensions: this.extensionBindingError !== null
-        ? "failed"
-        : this.extensionsBound
-          ? "bound"
-          : this.extensionBindingPromise ? "binding" : "none",
-      run: {
-        running: this.isRunning(),
-        streaming: inner.isStreaming === true,
-        promptRunning: this.pendingPromptCount > 0,
-        // The running prompt holds one count until its run ends; a queued steer or follow-up
-        // drops its own at once and reads in queuedMessages instead.
-        pendingPrompts: Math.max(0, this.pendingPromptCount - 1),
-        bashRunning: inner.isBashRunning === true,
-        compacting: inner.isCompacting === true,
-        retrying: inner.isRetrying === true,
-        queuedMessages: typeof inner.pendingMessageCount === "number" ? inner.pendingMessageCount : 0,
-        waitingForMcp: this.mcpPromptWait !== null,
-        runningTools: this.activeToolEvents.size,
-        mutatingCommands: this.activeMutatingCommands,
-        replacement: this.sessionReplacement,
-      },
-      idle: {
-        timeoutMs: SESSION_IDLE_TIMEOUT_MS,
-        nextCheckAt: this.idleDeadlineAt,
-        lastResetAt: this.idleLastResetAt,
-        forcedByStop: this.forceShutdownOnIdle && this.idleDeadlineAt !== null,
-      },
-      awaitingInput: this.isAwaitingInput(),
-      pendingUiRequests: this.ui.pendingUiRequests.size,
-      customUis: this.ui.activeCustomUis.size,
-      eventListeners: this.listeners.size,
-      lastEvent: this.lastEventType !== null && this.lastEventAt !== null
-        ? { type: this.lastEventType, at: this.lastEventAt }
-        : null,
-      lastCommand: this.lastCommandType !== null && this.lastCommandAt !== null
-        ? { type: this.lastCommandType, at: this.lastCommandAt }
-        : null,
-    };
-  }
 
-  /** The MCP host's state for the debug panel; null without a host (Chat only, MCP unavailable). */
-  getMcpDebugSnapshot(): DebugMcpHost | null {
-    return this.mcpHost?.debugSnapshot?.() ?? null;
-  }
 
   start(): void {
-    this.startedAt = Date.now();
     this.unsubscribe = this.inner.subscribe((event) => {
-      this.lastEventType = typeof event.type === "string" ? event.type : null;
-      this.lastEventAt = Date.now();
       this.ui.scheduleExtensionFrameRender();
       if (event.type === "agent_start") {
         this.agentRunNeedsCompletion = true;
@@ -1303,7 +1226,6 @@ export class AgentSessionWrapper {
   private resetIdleTimer(): void {
     if (!this._alive) {
       if (this.idleTimer) clearTimeout(this.idleTimer);
-      this.idleDeadlineAt = null;
       return;
     }
     this.releaseForcedShutdownOnceStopped();
@@ -1318,14 +1240,10 @@ export class AgentSessionWrapper {
     const timeoutMs = SESSION_IDLE_TIMEOUT_MS
       || (this.forceShutdownOnIdle ? DEFAULT_SESSION_IDLE_TIMEOUT_MS : 0);
     this.forcedIdleTimerArmed = timeoutMs !== 0 && this.forceShutdownOnIdle;
-    this.idleLastResetAt = Date.now();
     if (timeoutMs === 0) {
-      this.idleDeadlineAt = null;
       return;
     }
-    this.idleDeadlineAt = this.idleLastResetAt + timeoutMs;
     this.idleTimer = setTimeout(() => {
-      this.idleDeadlineAt = null;
       if (!this.forceShutdownOnIdle && (this.isRunning() || hasActiveSessionLivenessProvider({
         sessionId: this.sessionId,
         sessionFile: this.sessionFile || undefined,
@@ -1430,12 +1348,6 @@ export class AgentSessionWrapper {
 
   async send(command: Record<string, unknown>): Promise<unknown> {
     const type = command.type as string;
-    // A status read (the chat's reconciliation, every few seconds while it runs) would hide the
-    // last command that did something; it never resets the idle timer either.
-    if (type !== "get_state") {
-      this.lastCommandType = typeof type === "string" ? type : null;
-      this.lastCommandAt = Date.now();
-    }
     const rule = commandRule(type);
     const allowedDuringReplacement = rule.readOnly === true;
     if (this.sessionReplacement && !allowedDuringReplacement) {
@@ -2238,13 +2150,11 @@ export class AgentSessionWrapper {
   destroy(): void {
     if (!this._alive) return;
     this._alive = false;
-    this.closingAt ??= Date.now();
     this.disposeMcpHost();
     // Tell attached SSE listeners to drop this instance so the browser
     // EventSource errors and reconnects instead of staying OPEN on a dead wrapper.
     if (!this.extensionShutdownRequested) this.emitPiWeb({ type: "session_shutdown" });
     if (this.idleTimer) clearTimeout(this.idleTimer);
-    this.idleDeadlineAt = null;
     if (this.inner.isBashRunning) this.inner.abortBash();
     this.unsubscribe?.();
     this.ui.cancelExtensionUi();
@@ -2261,8 +2171,6 @@ export class AgentSessionWrapper {
         this.inner.dispose();
       } finally {
         this.onDestroyCallback?.();
-        // Here rather than in the registry's onDestroy callback, which a replacement swaps out.
-        recordSessionClosed(this);
         if (this.extensionShutdownRequested) {
           invalidateSessionPathCache(this.sessionId);
           if (this.sessionFile) invalidateSessionManagerCache(this.sessionFile);
@@ -2305,7 +2213,6 @@ export class AgentSessionWrapper {
     // Closing starts before the first await, so a request that arrives while
     // extensions shut down starts a fresh wrapper instead of prompting this one.
     this.closing = true;
-    this.closingAt ??= Date.now();
 
     this.shutdownPromise = (async () => {
       try {

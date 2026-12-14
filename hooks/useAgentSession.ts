@@ -40,8 +40,6 @@ import { userMessageKey } from "@/lib/prompt-recovery";
 import { carryMessageKeys, messageRenderKeys, withLiveUserEntryId, type DeliveredUserMessage } from "@/lib/message-keys";
 import { createIdleMessageReads, entriesAfter } from "@/lib/idle-message-read";
 import { isHiddenCustomMessage } from "@/lib/message-display";
-import type { DebugClientSession } from "@/lib/debug-types";
-import { peekPageId } from "@/lib/page-debug";
 import type { Translate } from "@/lib/i18n/types";
 import { isNestedToolExecutionEvent, isSystemMessageEvent, toolResultFromExecutionEnd } from "@/lib/agent-event-wire";
 import { runStatePhase } from "@/lib/chat-phase-label";
@@ -212,8 +210,6 @@ export interface UseAgentSessionOptions {
   onSystemToolsChange?: (tools: ToolEntry[] | null) => void;
   /** Registers an action that lazily starts the session and loads its prompt and tools. */
   onSystemInfoLoaderChange?: (loader: (() => Promise<void>) | null) => void;
-  /** Registers the debug panel's reader of this page's stream and lease: it reads refs only, never a request. */
-  onDebugSnapshotReaderChange?: (reader: (() => DebugClientSession) | null) => void;
   onSessionStatsPanelOpen?: () => void;
   /** Opens Settings on a section; a bare `/mcp` the built-in MCP extension owns opens Settings › MCP. */
   onOpenSettings?: (section: SettingsSection) => void;
@@ -253,8 +249,6 @@ const PROMPT_SETTLE_POLL_MS = 600;
 const PROMPT_SETTLE_MAX_MS = 20_000;
 const AGENT_STATE_RECONCILE_MS = 15_000;
 const BASH_STATE_RECONCILE_MS = 1_000;
-// This page's id, the `?holder=` of its event streams: lib/page-debug.ts.
-export { peekPageId };
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -330,7 +324,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const {
     session, newSessionCwd, newSessionDraftKey, onAgentEnd, onSessionEnded, onToolEnd, onAttentionNeeded, onSessionCreated, onSessionForked, onSideSession,
     modelsRefreshKey, onBranchDataChange, onSystemPromptChange, onSystemToolsChange, onSystemInfoLoaderChange, onSessionStatsPanelOpen,
-    onOpenSettings, onDebugSnapshotReaderChange, onPromptSent, onStreamOutput,
+    onOpenSettings, onPromptSent, onStreamOutput,
   } = opts;
 
   const isNew = session === null && newSessionCwd !== null;
@@ -542,7 +536,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     onEvent: (event) => handleAgentEventRef.current?.(event),
     checkGraceEnd,
     onReattached: (sid) => readAfterReattachRef.current(sid),
-    onDebugSnapshotReaderChange,
   });
 
   const setToolPresetState = opts.setToolPreset ?? setToolPreset;
@@ -782,7 +775,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       const readSnapshot = revisionUnchanged ? null : snapshotOfSessionRead(sid, d);
       if (readSnapshot) setSessionViewSnapshot(readSnapshot);
       if (d.wrapperRebuilt) {
-        closeEvents("rebuilt");
+        closeEvents();
         maintainEventsConnected(sid);
       }
 
@@ -1958,7 +1951,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         return;
       }
       agentRunningRef.current = false;
-      closeEvents("send_failed");
+      closeEvents();
       setAgentRunning(false);
       setAgentPhase(null);
       dispatch({ type: "end" });
@@ -2456,7 +2449,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       const activeSessionId = result?.sessionId ?? sid;
       if (activeSessionId !== sid || result?.recreated) {
         cancelEventStreamGrace();
-        closeEvents("set_tools");
+        closeEvents();
         // The old wrapper cancels its pending extension UI only after its stream has
         // closed, so those close events never arrive; drop the requests here instead
         // of leaving them queued in front of the new wrapper's.

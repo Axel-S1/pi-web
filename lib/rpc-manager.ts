@@ -36,7 +36,6 @@ import {
   createPiWebBuiltinExtensions,
   createSideChatBuiltinExtensions,
 } from "./builtin-extensions";
-import type { DebugMcpHost, DebugSessionLifecycle, DebugWrapperSnapshot } from "./debug-types";
 import { createReadOnlyMcpPolicyExtension } from "./mcp-read-only-policy";
 import { collectStartupIssues, limitStartupNotices } from "./startup-issues";
 import {
@@ -49,14 +48,12 @@ import { isThinkingLevel } from "./thinking-levels";
 import {
   AgentSessionWrapper,
   SDK_DEFAULT_THINKING_LEVEL,
-  SESSION_IDLE_TIMEOUT_MS,
   SESSION_SHUTDOWN_DEADLINE_MS,
   chatOnlyExtensionModelError,
   isReadOnlyCommand,
   resolveActiveToolNames,
   type RpcSessionStartOptions,
 } from "./agent-session-wrapper";
-import { readSessionLifecycles, recordSessionStart } from "./rpc-session-lifecycle";
 import { refusal } from "./errors";
 
 // The wrapper is in lib/agent-session-wrapper.ts; its public names stay importable from here.
@@ -70,7 +67,7 @@ export type { AgentEvent, RpcSessionStartOptions } from "./agent-session-wrapper
 declare global {
   var __piSessions: Map<string, AgentSessionWrapper> | undefined;
   var __piStartLocks: Map<string, Promise<{ session: AgentSessionWrapper; realSessionId: string }>> | undefined;
-  /** Debug panel: the id a `__new__…`/`__recreate__…` start registered its wrapper under, while its lock is held. */
+  /** The id a `__new__…`/`__recreate__…` start registered its wrapper under, while its lock is held. */
   var __piStartRegisteredIds: Map<string, string> | undefined;
   var __piStartingSessionCwds: Map<string, number> | undefined;
 }
@@ -111,7 +108,6 @@ function registerRpcWrapper(wrapper: AgentSessionWrapper): void {
   if (previous && previous !== wrapper && typeof previous.onDestroy === "function") {
     previous.onDestroy(() => {});
   }
-  recordSessionStart(sessionId);
   registry.set(sessionId, wrapper);
   wrapper.start();
   if (!wrapper.isChatOnly()) wrapper.beginExtensionBinding();
@@ -468,101 +464,6 @@ export function getAwaitingInputRpcSessionIds(): string[] {
   return [...ids];
 }
 
-/** One registered wrapper as the debug panel reads it (lib/debug-snapshot.ts). */
-export interface RpcSessionDebugEntry {
-  snapshot: DebugWrapperSnapshot;
-  /** Matches liveness providers registered by file; never sent to the browser. */
-  sessionFile: string | null;
-  /** The MCP host's state; read for the session the panel shows only. */
-  readMcp(): DebugMcpHost | null;
-}
-
-type MaybeStaleWrapper = Partial<Pick<AgentSessionWrapper, "isAlive" | "isRunning" | "getDebugSnapshot" | "getMcpDebugSnapshot">>;
-
-/** A wrapper built before a hot reload has no getDebugSnapshot(): only state and running are known. */
-function staleWrapperSnapshot(sessionId: string, wrapper: MaybeStaleWrapper): DebugWrapperSnapshot {
-  let alive = false;
-  let running = false;
-  try { alive = typeof wrapper.isAlive === "function" && wrapper.isAlive() === true; } catch { /* unknown: closing */ }
-  try { running = typeof wrapper.isRunning === "function" && wrapper.isRunning() === true; } catch { /* unknown: idle */ }
-  return {
-    sessionId,
-    state: alive ? "alive" : "closing",
-    stale: true,
-    subagent: false,
-    chatOnly: false,
-    createdAt: null,
-    startedAt: null,
-    closingAt: null,
-    extensions: "none",
-    run: {
-      running,
-      streaming: false,
-      promptRunning: false,
-      pendingPrompts: 0,
-      bashRunning: false,
-      compacting: false,
-      retrying: false,
-      queuedMessages: 0,
-      waitingForMcp: false,
-      runningTools: 0,
-      mutatingCommands: 0,
-      replacement: null,
-    },
-    idle: { timeoutMs: SESSION_IDLE_TIMEOUT_MS, nextCheckAt: null, lastResetAt: null, forcedByStop: false },
-    awaitingInput: false,
-    pendingUiRequests: 0,
-    customUis: 0,
-    eventListeners: 0,
-    lastEvent: null,
-    lastCommand: null,
-  };
-}
-
-/**
- * Every registered wrapper, closing ones included, for the debug panel. Reads the registry
- * global itself (getRegistry() installs process handlers) and only reads each wrapper: one
- * that fails to describe itself is listed as stale rather than failing the rest.
- */
-export function getRpcSessionDebugSnapshots(): RpcSessionDebugEntry[] {
-  const registry = globalThis.__piSessions;
-  if (!(registry instanceof Map)) return [];
-  const entries: RpcSessionDebugEntry[] = [];
-  for (const [key, session] of registry) {
-    const wrapper = session as MaybeStaleWrapper & { readonly sessionFile?: unknown };
-    let snapshot: DebugWrapperSnapshot;
-    try {
-      snapshot = typeof wrapper.getDebugSnapshot === "function"
-        ? wrapper.getDebugSnapshot()
-        : staleWrapperSnapshot(key, wrapper);
-    } catch {
-      snapshot = staleWrapperSnapshot(key, wrapper);
-    }
-    if (!snapshot.sessionId) snapshot = { ...snapshot, sessionId: key };
-    let sessionFile: string | null = null;
-    try {
-      sessionFile = typeof wrapper.sessionFile === "string" && wrapper.sessionFile ? wrapper.sessionFile : null;
-    } catch { /* matched by id only */ }
-    entries.push({
-      snapshot,
-      sessionFile,
-      readMcp: () => typeof wrapper.getMcpDebugSnapshot === "function" ? wrapper.getMcpDebugSnapshot() : null,
-    });
-  }
-  return entries;
-}
-
-/** The start and close history of a session id; null when no wrapper was started for it. */
-export function getRpcSessionLifecycle(sessionId: string): DebugSessionLifecycle | null {
-  const lifecycle = readSessionLifecycles()?.get(sessionId);
-  if (!lifecycle || typeof lifecycle.starts !== "number") return null;
-  return {
-    starts: lifecycle.starts,
-    firstStartedAt: lifecycle.firstStartedAt,
-    lastStartedAt: lifecycle.lastStartedAt,
-    lastClosedAt: lifecycle.lastClosedAt ?? null,
-  };
-}
 
 /**
  * The startRpcSession() calls under way with no alive wrapper yet: a lock outlives the
@@ -579,7 +480,7 @@ export function getRpcStartingSessionIds(): string[] {
   for (const key of locks.keys()) {
     const registeredId = registered instanceof Map ? registered.get(key) : undefined;
     const id = typeof registeredId === "string" && registeredId ? registeredId : key;
-    const wrapper = sessions instanceof Map ? sessions.get(id) as MaybeStaleWrapper | undefined : undefined;
+    const wrapper = sessions instanceof Map ? sessions.get(id) as { isAlive?: unknown } | undefined : undefined;
     let alive = false;
     try { alive = typeof wrapper?.isAlive === "function" && wrapper.isAlive() === true; } catch { /* starting */ }
     if (!alive) ids.push(key);

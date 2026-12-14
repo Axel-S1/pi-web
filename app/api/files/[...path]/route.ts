@@ -35,7 +35,6 @@ import { hasParentDirectorySegment } from "@/lib/path-security";
 import { readTextPreviewChunk } from "@/lib/text-preview";
 import { registerFileWatch } from "@/lib/file-watch-registry";
 import { FILE_WATCH_HEARTBEAT_MS } from "@/lib/file-version";
-import { pageStreamLabel, registerPageStream } from "@/lib/page-stream-registry";
 import { contentDisposition } from "@/lib/content-disposition";
 import { frameAncestorsDirective } from "@/lib/frame-ancestors";
 import { EXT_TO_LANGUAGE } from "@/lib/file-languages";
@@ -661,7 +660,6 @@ export async function GET(
         return NextResponse.json({ error: "Not a file" }, { status: 400 });
       }
       let watcher: fs.FSWatcher | null = null;
-      // The debug panel's count of open watches; released when the watcher fails or the client cancels.
       let releaseWatch: (() => void) | null = null;
       let lastMtimeMs = stat?.mtimeMs ?? 0;
       let lastCtimeMs = stat?.ctimeMs ?? 0;
@@ -717,15 +715,9 @@ export async function GET(
               releaseWatch?.();
               try { controller.close(); } catch { /* ignore */ }
             });
-            // Counted, and listed under the page that opened it (`?holder=`).
-            const releaseCount = registerFileWatch();
-            const releasePage = registerPageStream(pageStreamLabel("file-watch", request));
-            releaseWatch = () => {
-              releaseCount();
-              releasePage();
-            };
+            releaseWatch = registerFileWatch();
             // A client gone without a cancel (a phone off the network) would keep
-            // the watcher, and its place in the debug panel's count, forever.
+            // the watcher forever.
             const onAbort = () => {
               clearInterval(heartbeat);
               try { watcher?.close(); } catch { /* ignore */ }

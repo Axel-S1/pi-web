@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { encodeFilePathForApi } from "@/lib/file-paths";
 import { FILE_WATCH_HEARTBEAT_MS, fileVersion, fileVersionChanged } from "@/lib/file-version";
-import { pageId, trackEventSource } from "@/lib/page-debug";
 
 // A file preview's watch (docs/agents/files-and-access.md, "File viewer watches"): one
 // `?type=watch` stream per shown file, a fresh read of its meta when the stream
@@ -16,8 +15,6 @@ export function getFileApiUrl(
   const encoded = encodeFilePathForApi(filePath);
   const searchParams = new URLSearchParams({ type });
   if (sourceSessionId) searchParams.set("sessionId", sourceSessionId);
-  // A watch is a stream: the page that holds it, for the Debug panel's connected pages.
-  if (type === "watch") searchParams.set("holder", pageId());
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined) searchParams.set(key, String(value));
   }
@@ -157,7 +154,7 @@ export function useFileWatch({ filePath, sourceSessionId, enabled, onNewContent,
         });
     };
 
-    const es = trackEventSource("file-watch", new EventSource(getFileApiUrl(filePath, "watch", sourceSessionId)), filePath);
+    const es = new EventSource(getFileApiUrl(filePath, "watch", sourceSessionId));
     esRef.current = es;
     const stopSupervising = superviseWatch(es);
 

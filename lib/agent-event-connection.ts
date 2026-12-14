@@ -1,5 +1,4 @@
 import type { AgentWireEvent } from "./agent-events";
-import type { DebugEventConnectionSnapshot, DebugStreamCloseReason } from "./debug-types";
 
 export interface AgentEventSourceLike {
   readonly readyState: number;
@@ -41,7 +40,6 @@ type Connection = {
   events: number;
 };
 
-type FailReason = NonNullable<DebugEventConnectionSnapshot["lastError"]>["reason"];
 
 export interface AgentEventConnectionOptions {
   createSource(sessionId: string): AgentEventSourceLike;
@@ -72,48 +70,15 @@ export class AgentEventConnection {
   private endedSessionId: string | null = null;
   /** The session whose live stream dropped; its next `connected` resumes it (`onResumed`). */
   private lostSessionId: string | null = null;
-  // Bookkeeping for snapshot() only: nothing here decides what the connection does.
-  private opens = 0;
-  private retries = 0;
-  private lastError: DebugEventConnectionSnapshot["lastError"] = null;
-  private lastClose: DebugEventConnectionSnapshot["lastClose"] = null;
 
   constructor(private readonly options: AgentEventConnectionOptions) {}
 
-  /**
-   * `reason` only labels the close in snapshot(). An idle connection left by an error no close has
-   * ended yet (a startup error, a retry nobody wanted) is stamped too: the close ends that outage.
-   */
-  close(reason?: DebugStreamCloseReason): void {
-    const openError = this.lastError !== null && !(this.lastClose && this.lastClose.at >= this.lastError.at);
-    if (this.current || this.retry || openError) this.lastClose = { reason: reason ?? null, at: Date.now() };
+  close(): void {
     this.stopRetrying();
     if (this.current) this.discard(this.current, new AgentEventConnectionError("closed"));
     this.lostSessionId = null;
   }
 
-  /** What the connection holds now, as a plain copy. Reads fields only: it opens, closes and arms nothing. */
-  snapshot(): DebugEventConnectionSnapshot {
-    const connection = this.current;
-    const retry = this.retry;
-    return {
-      sessionId: connection?.sessionId ?? retry?.sessionId ?? null,
-      state: connection ? (connection.attempt.ready ? "connected" : "connecting") : retry ? "retrying" : "idle",
-      readyState: connection ? connection.source.readyState : null,
-      openedAt: connection?.openedAt ?? null,
-      connectedAt: connection?.connectedAt ?? null,
-      lastSeenAt: connection?.lastSeenAt ?? null,
-      lastHeartbeatAt: connection?.lastHeartbeatAt ?? null,
-      events: connection?.events ?? 0,
-      opens: this.opens,
-      retries: this.retries,
-      retryDueAt: retry?.dueAt ?? null,
-      watchdogArmed: Boolean(connection && connection.watchdog !== null),
-      staleAfterMs: this.options.staleAfterMs ?? null,
-      lastError: this.lastError ? { ...this.lastError } : null,
-      lastClose: this.lastClose ? { ...this.lastClose } : null,
-    };
-  }
 
   maintain(sessionId: string): void {
     if (this.endedSessionId === sessionId || !this.options.shouldMaintain(sessionId)) return;
@@ -150,14 +115,12 @@ export class AgentEventConnection {
       if (connection.source.readyState === EVENT_SOURCE_OPEN) return;
 
       // A once-ready EventSource may otherwise remain CONNECTING indefinitely.
-      this.lastClose = { reason: "stuck", at: Date.now() };
       this.discard(connection, new AgentEventConnectionError("closed"));
     }
   }
 
   private open(sessionId: string): Connection {
     if (this.current) {
-      this.lastClose = { reason: "replaced", at: Date.now() };
       this.discard(this.current, new AgentEventConnectionError("closed"));
     }
     if (this.lostSessionId !== sessionId) this.lostSessionId = null;
@@ -167,10 +130,8 @@ export class AgentEventConnection {
       source = this.options.createSource(sessionId);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      this.lastError = { reason: "error", message, at: Date.now() };
       throw new AgentEventConnectionError("closed", message);
     }
-    this.opens += 1;
 
     let settled = false;
     let resolve!: () => void;
@@ -180,7 +141,7 @@ export class AgentEventConnection {
       reject = rejectPromise;
     });
     const timeout = setTimeout(() => {
-      this.fail(connection, new AgentEventConnectionError("ready_timeout"), "ready_timeout");
+      this.fail(connection, new AgentEventConnectionError("ready_timeout"));
     }, this.options.readinessTimeoutMs);
     const attempt: Attempt = {
       promise,
@@ -244,13 +205,13 @@ export class AgentEventConnection {
           // only reconnects later, never wrongly.
           connection.watchdog = setInterval(() => {
             if (Date.now() - (connection.lastSeenAt ?? openedAt) > staleAfterMs) {
-              this.fail(connection, new AgentEventConnectionError("closed"), "stale");
+              this.fail(connection, new AgentEventConnectionError("closed"));
             }
           }, Math.max(1_000, Math.floor(staleAfterMs / 3)));
         }
       } else if (event.type === "startup_error") {
         const message = typeof event.errorMessage === "string" ? event.errorMessage : undefined;
-        this.fail(connection, new AgentEventConnectionError("startup_error", message), "startup_error");
+        this.fail(connection, new AgentEventConnectionError("startup_error", message));
         return;
       }
       connection.events += 1;
@@ -261,15 +222,14 @@ export class AgentEventConnection {
       }
     };
     source.onerror = () => {
-      this.fail(connection, new AgentEventConnectionError("closed"), "error");
+      this.fail(connection, new AgentEventConnectionError("closed"));
     };
 
     return connection;
   }
 
-  private fail(connection: Connection, error: AgentEventConnectionError, reason: FailReason): void {
+  private fail(connection: Connection, error: AgentEventConnectionError): void {
     if (this.current !== connection) return;
-    this.lastError = { reason, message: reason === "startup_error" ? error.message : null, at: Date.now() };
     this.discard(connection, error);
     if (error.status === "startup_error") this.stopRetrying();
     else this.scheduleRetry(connection.sessionId);
@@ -292,7 +252,6 @@ export class AgentEventConnection {
     const timer = setTimeout(() => {
       if (this.retry?.timer !== timer) return;
       this.retry = null;
-      this.retries += 1;
       this.maintain(sessionId);
     }, this.options.reconnectDelayMs);
     this.retry = { sessionId, timer, dueAt: Date.now() + this.options.reconnectDelayMs };

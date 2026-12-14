@@ -22,7 +22,6 @@ import { getFileDirectory, getFileName, getRelativeFilePath } from "@/lib/file-p
 import { fileVersion, fileVersionChanged } from "@/lib/file-version";
 import { injectSandboxedHtmlPolyfill } from "@/lib/html-sandbox-polyfill";
 import { HIDDEN_PAGE_GRACE_MS, usePageHiddenFor } from "@/hooks/usePageHidden";
-import { trackEventSource } from "@/lib/page-debug";
 import { getFileApiUrl, useFileWatch, useWatchRecovery } from "@/hooks/useFileWatch";
 import { resolveLocalFileHref, resolveLocalFileLink, shouldOpenLocalFileInApp, type FileLineRange, type FileLinkTarget } from "@/lib/file-links";
 import { splitMarkdownMetadata } from "@/lib/frontmatter";
@@ -1487,7 +1486,7 @@ function TextFileViewer({
       void fetchGitDiff(filePath);
     };
 
-    const es = trackEventSource("file-watch", new EventSource(getFileApiUrl(filePath, "watch", sourceSessionId)), filePath);
+    const es = new EventSource(getFileApiUrl(filePath, "watch", sourceSessionId));
     esRef.current = es;
     const stopSupervising = superviseWatch(es);
 

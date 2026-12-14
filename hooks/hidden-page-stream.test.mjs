@@ -14,7 +14,7 @@ import { createJiti } from "jiti";
 const shimPath = fileURLToPath(new URL("./__fixtures__/react-hook-shim.mjs", import.meta.url));
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true, alias: { react: shimPath } });
 const { renderHook } = await import(pathToFileURL(shimPath).href);
-const { peekPageId, useAgentSession } = await jiti.import("./useAgentSession.ts");
+const { useAgentSession } = await jiti.import("./useAgentSession.ts");
 const { HIDDEN_PAGE_GRACE_MS } = await jiti.import("./usePageHidden.ts");
 // useSessionEventStream's SESSION_LEASE_RENEW_INTERVAL_MS.
 const SESSION_LEASE_RENEW_MS = 30_000;
@@ -86,12 +86,9 @@ async function setup() {
     return json({});
   };
   const ends = [];
-  // The debug panel's reader, as the hook registers it.
-  let reader = null;
   const hook = renderHook(useAgentSession, {
     session: { id: "s1", cwd: "/project", path: "/s1.jsonl", name: "s1" },
     onAgentEnd: (end) => ends.push(end),
-    onDebugSnapshotReaderChange: (next) => { reader = next; },
   });
   await settle();
   hook.flush();
@@ -102,8 +99,7 @@ async function setup() {
   const checks = () => requests.slice(mark).filter((url) => url === "/api/agent/s1/lease").length;
   const reads = () => requests.filter((url) => url.startsWith("/api/sessions/s1?")).length;
   const tick = async (ms) => { mock.timers.tick(ms); await settle(); hook.flush(); };
-  const read = () => reader?.() ?? null;
-  return { hook, sources, requests, server, open, checks, reads, ends, tick, hide, read };
+  return { hook, sources, requests, server, open, checks, reads, ends, tick, hide };
 }
 
 async function teardown(state) {
@@ -392,103 +388,45 @@ test("a released page opens the stream again for an extension dialog, and lets g
   }
 });
 
-// The debug panel reads the page's side on its own clock. The reader must
-// describe the stream and the lease, never be one more request, source or timer.
-test("the debug reader asks nothing and opens nothing, however often it reads", async () => {
+// The hidden page releases its stream after the grace, reopens it on return.
+test("a hidden page releases its stream on time and reopens it on return", async () => {
   const state = await setup();
   try {
-    let snapshot = state.read();
-    assert.equal(snapshot.connection.state, "connecting");
     await connectIdle(state);
     const requests = state.requests.length;
-    for (let index = 0; index < 50; index++) snapshot = state.read();
-    assert.equal(state.requests.length, requests, "no request");
-    assert.equal(state.sources.length, 1, "no source");
-    assert.equal(snapshot.sessionId, "s1");
-    assert.equal(snapshot.selectedSessionId, "s1");
-    assert.equal(snapshot.mounted, true);
-    assert.equal(snapshot.wantsStream, true);
-    assert.equal(snapshot.connection.state, "connected");
-    assert.equal(snapshot.connection.opens, 1);
-    assert.deepEqual(snapshot.run, { agentRunning: false, bashRunning: false, compacting: false, dialogs: 0 });
-
-    const pageId = peekPageId();
-    assert.match(pageId, /^[\w-]+$/);
-    assert.equal(snapshot.pageId, pageId);
-    assert.equal(state.sources[0].url, `/api/agent/s1/events?holder=${encodeURIComponent(pageId)}`, "the stream is labelled with the page's id");
-    assert.ok(state.requests.includes("/api/agent/s1/lease"), "the lease request carries no page id");
+    assert.equal(state.open().length, 1);
+    assert.equal(state.sources[0].url, "/api/agent/s1/events", "the stream carries no page id");
+    assert.ok(state.requests.includes("/api/agent/s1/lease"), "the lease request");
     assert.ok(!state.requests.some((url) => url.startsWith("/api/agent/s1/lease?")));
-    // A Fast Refresh evaluates the module again; the page, and its open stream, keep their id.
-    const reloaded = await createJiti(import.meta.url, { tsconfigPaths: true, alias: { react: shimPath }, moduleCache: false })
-      .import("./useAgentSession.ts");
-    assert.equal(reloaded.peekPageId(), pageId);
-    assert.equal(snapshot.lease.requests, 1);
-    assert.equal(snapshot.lease.inFlightSince, null);
-    assert.equal(snapshot.lease.renewIntervalMs, SESSION_LEASE_RENEW_MS);
-    assert.equal(typeof snapshot.lease.renewStartedAt, "number");
-    assert.equal(snapshot.lease.last.outcome, "reply");
-    assert.equal(snapshot.lease.last.httpStatus, 200);
-    assert.deepEqual(snapshot.lease.last.reply, { running: false, awaitingInput: false, subagentsActive: false });
+    assert.equal(state.requests.length, requests, "connecting asks nothing extra");
 
-    // Reading all through the grace moves neither the release nor its check.
     state.hide();
-    assert.equal(typeof state.read().hiddenReleaseDueAt, "number");
-    for (let index = 0; index < 20; index++) state.read();
     await state.tick(HIDDEN_PAGE_GRACE_MS - 1);
-    for (let index = 0; index < 20; index++) state.read();
     assert.equal(state.open().length, 1);
     assert.equal(state.checks(), 0);
     await state.tick(1);
     assert.equal(state.open().length, 0, "released on time");
     assert.equal(state.checks(), 1, "after the one check of its own");
 
-    snapshot = state.read();
-    assert.equal(snapshot.released.active, true);
-    assert.equal(snapshot.released.count, 1);
-    assert.equal(typeof snapshot.released.lastAt, "number");
-    assert.equal(snapshot.hiddenReleaseDueAt, null);
-    assert.equal(snapshot.wantsStream, false);
-    assert.equal(snapshot.connection.state, "idle");
-    assert.equal(snapshot.connection.lastClose.reason, "released");
-    assert.equal(snapshot.lease.requests, 2);
-
-    const released = state.requests.length;
-    for (let index = 0; index < 20; index++) state.read();
-    assert.equal(state.requests.length, released);
-    assert.equal(state.open().length, 0, "reading a released page reopens nothing");
-
     setVisibility("visible");
     await settle();
-    snapshot = state.read();
-    assert.equal(state.open().length, 1);
-    assert.equal(snapshot.released.active, false);
-    assert.equal(snapshot.released.count, 1);
-    assert.equal(snapshot.reattached.count, 1);
-    assert.equal(snapshot.reattached.lastReason, "visible");
-    assert.equal(snapshot.connection.opens, 2);
+    assert.equal(state.open().length, 1, "the return reopens the stream");
+    assert.equal(state.sources.length, 2);
   } finally {
     await teardown(state);
   }
-  assert.equal(state.read(), null, "unmounting takes the reader back");
 });
 
-test("the debug reader shows each lease outcome; an error reply keeps the stream", async () => {
+test("an unanswered lease check releases the stream; an error reply keeps it", async () => {
   const never = await setup();
   try {
     await connectIdle(never);
     never.server.answer = "never";
     never.hide();
     await never.tick(HIDDEN_PAGE_GRACE_MS);
-    let lease = never.read().lease;
-    assert.equal(typeof lease.inFlightSince, "number", "the check waits for its answer");
-    assert.equal(lease.requests, 2);
+    assert.equal(never.open().length, 1, "the check waits for its answer");
     await never.tick(SESSION_LEASE_TIMEOUT_MS);
-    lease = never.read().lease;
-    assert.equal(lease.inFlightSince, null);
-    assert.equal(lease.unanswered, 1);
-    assert.equal(lease.errors, 0);
-    assert.deepEqual({ ...lease.last, at: 0, durationMs: 0 }, { at: 0, durationMs: 0, outcome: "unanswered", httpStatus: null, reply: null });
-    assert.equal(never.read().released.count, 1);
+    assert.equal(never.open().length, 0, "no answer in time releases the stream");
   } finally {
     await teardown(never);
   }
@@ -499,11 +437,7 @@ test("the debug reader shows each lease outcome; an error reply keeps the stream
     offline.server.answer = "offline";
     offline.hide();
     await offline.tick(HIDDEN_PAGE_GRACE_MS);
-    const { lease, released } = offline.read();
-    assert.equal(lease.last.outcome, "unanswered");
-    assert.equal(lease.last.httpStatus, null);
-    assert.equal(lease.unanswered, 1);
-    assert.equal(released.count, 1);
+    assert.equal(offline.open().length, 0, "no network releases the stream");
   } finally {
     await teardown(offline);
   }
@@ -515,45 +449,30 @@ test("the debug reader shows each lease outcome; an error reply keeps the stream
       failing.server.answer = answer;
       failing.hide();
       await failing.tick(HIDDEN_PAGE_GRACE_MS);
-      const snapshot = failing.read();
       assert.equal(failing.open().length, 1, `${answer}: the stream stays`);
-      assert.equal(snapshot.lease.last.outcome, "error", answer);
-      assert.equal(snapshot.lease.last.httpStatus, answer === "error" ? 500 : 200, answer);
-      assert.equal(snapshot.lease.last.reply, null, answer);
-      assert.equal(snapshot.lease.errors, 1, answer);
-      assert.equal(snapshot.lease.unanswered, 0, answer);
-      assert.equal(snapshot.released.count, 0, answer);
-      assert.equal(typeof snapshot.hiddenReleaseDueAt, "number", `${answer}: checked again next grace`);
     } finally {
       await teardown(failing);
     }
   }
 });
 
-test("the debug reader counts a reopen for activity apart from one for the page's return", async () => {
+test("activity reopens a released stream while the page is still hidden", async () => {
   const state = await setup();
   try {
     await connectIdle(state);
     state.hide();
     await state.tick(HIDDEN_PAGE_GRACE_MS);
-    assert.equal(state.read().released.count, 1);
+    assert.equal(state.open().length, 0);
 
     state.server.busy = true;
     state.server.state = { isStreaming: true, isPromptRunning: true };
     await state.tick(SESSION_LEASE_RENEW_MS);
-    let snapshot = state.read();
-    assert.equal(state.open().length, 1);
-    assert.equal(snapshot.released.active, false);
-    assert.equal(snapshot.reattached.count, 1);
-    assert.equal(snapshot.reattached.lastReason, "activity");
-    assert.deepEqual(snapshot.lease.last.reply, { running: true, awaitingInput: false, subagentsActive: false });
-    assert.equal(snapshot.run.agentRunning, true);
+    assert.equal(state.open().length, 1, "activity reopens the stream");
 
     setVisibility("visible");
     await settle();
-    snapshot = state.read();
-    assert.equal(snapshot.reattached.count, 1, "the return of a page holding its stream reopens nothing");
-    assert.equal(snapshot.reattached.lastReason, "activity");
+    assert.equal(state.open().length, 1, "the return of a page holding its stream reopens nothing");
+    assert.equal(state.sources.length, 2);
   } finally {
     await teardown(state);
   }

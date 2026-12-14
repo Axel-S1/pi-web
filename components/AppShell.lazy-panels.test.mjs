@@ -8,7 +8,6 @@ const LAZY_PANELS = [
   "ProjectTrustDialog",
   "SystemPromptPanel",
   "ToolDefinitionsPanel",
-  "DebugPanel",
   "TerminalPanel",
 ];
 

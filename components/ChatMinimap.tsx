@@ -27,12 +27,14 @@ interface Props {
   turnAnchors: readonly boolean[];
 }
 
-const MINIMAP_WIDTH = 36;
+export const MINIMAP_HEIGHT = 36;
 const MAX_NODE_GAP = 50;
 const MINIMAP_PADDING = 12;
-// The lock button sits at the bottom of the rail (6px inset + 30px): nodes stop
-// above it so the last turn stays visible and clickable.
-const MINIMAP_BOTTOM_PADDING = 36 + MINIMAP_PADDING;
+// The lock button sits at the right end of the bar (6px inset + 30px): nodes stop
+// before it so the last turn stays visible and clickable.
+const MINIMAP_END_PADDING = 36 + MINIMAP_PADDING;
+// Back-compat alias under the old rail-width name.
+export const MINIMAP_WIDTH = MINIMAP_HEIGHT;
 const PREVIEW_HIDE_DELAY = 250;
 const NAVIGATION_ACTIVE_LOCK_MS = 1600;
 
@@ -50,7 +52,7 @@ interface TurnInfo {
 }
 
 interface NodeInfo {
-  topRatio: number;
+  leftRatio: number;
   targetTurn: TurnInfo;
   index: number;
 }
@@ -212,7 +214,7 @@ export const AssistantOutline = memo(function AssistantOutline({
 
 function createTurnNodes(turns: TurnInfo[]): NodeInfo[] {
   return turns.map((turn, index) => ({
-    topRatio: 0,
+    leftRatio: 0,
     targetTurn: turn,
     index,
   }));
@@ -224,27 +226,29 @@ interface NodeLayout {
   fillsHeight: boolean;
 }
 
-function layoutNodes(allNodes: NodeInfo[], minimapHeight: number): NodeLayout {
+function layoutNodes(allNodes: NodeInfo[], minimapWidth: number): NodeLayout {
   if (allNodes.length === 0) {
     return { nodes: [], gap: MAX_NODE_GAP, fillsHeight: false };
   }
 
-  const height = Math.max(1, minimapHeight);
-  const usableHeight = Math.max(0, height - MINIMAP_PADDING - MINIMAP_BOTTOM_PADDING);
+  const width = Math.max(1, minimapWidth);
+  const usableWidth = Math.max(0, width - MINIMAP_PADDING - MINIMAP_END_PADDING);
   if (allNodes.length === 1) {
     return {
-      nodes: [{ ...allNodes[0], topRatio: MINIMAP_PADDING / height }],
+      nodes: [{ ...allNodes[0], leftRatio: MINIMAP_PADDING / width }],
       gap: MAX_NODE_GAP,
       fillsHeight: false,
     };
   }
 
-  const naturalGap = usableHeight / (allNodes.length - 1);
+  const naturalGap = usableWidth / (allNodes.length - 1);
   const gap = Math.min(MAX_NODE_GAP, naturalGap);
+  // Reversed: the most recent turn takes the leftmost dot, the oldest the
+  // rightmost, so reading the bar left-to-right runs newest to oldest.
   return {
     nodes: allNodes.map((node, index) => ({
       ...node,
-      topRatio: (MINIMAP_PADDING + index * gap) / height,
+      leftRatio: (MINIMAP_PADDING + (allNodes.length - 1 - index) * gap) / width,
     })),
     gap,
     fillsHeight: naturalGap <= MAX_NODE_GAP,
@@ -264,10 +268,10 @@ export const ChatMinimap = memo(function ChatMinimap({
   const [visible, setVisible] = useState(false);
   const [allNodes, setAllNodes] = useState<NodeInfo[]>([]);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const [minimapHeight, setMinimapHeight] = useState(600);
+  const [minimapWidth, setMinimapWidth] = useState(600);
   const [minimapHovered, setMinimapHovered] = useState(false);
   const [locked, setLocked] = useState(loadMinimapPreviewLocked);
-  const [mouseYRatio, setMouseYRatio] = useState<number | null>(null);
+  const [mouseXRatio, setMouseXRatio] = useState<number | null>(null);
   const draggingRef = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const allNodesRef = useRef<NodeInfo[]>([]);
@@ -293,8 +297,8 @@ export const ChatMinimap = memo(function ChatMinimap({
   turnAnchorsRef.current = turnAnchors;
 
   const nodeLayout = useMemo(
-    () => layoutNodes(allNodes, minimapHeight),
-    [allNodes, minimapHeight],
+    () => layoutNodes(allNodes, minimapWidth),
+    [allNodes, minimapWidth],
   );
   const { nodes: positionedNodes, gap: nodeGap } = nodeLayout;
   nodeLayoutRef.current = nodeLayout;
@@ -400,7 +404,7 @@ export const ChatMinimap = memo(function ChatMinimap({
       }
 
       const nextNodes = createTurnNodes(turns);
-      setMinimapHeight(minimapEl.clientHeight);
+      setMinimapWidth(minimapEl.clientWidth);
       allNodesRef.current = nextNodes;
       setAllNodes(nextNodes);
       setVisible(scrollEl.scrollHeight - scrollEl.clientHeight > 20);
@@ -520,19 +524,20 @@ export const ChatMinimap = memo(function ChatMinimap({
 
   const findNearestNode = useCallback((ratio: number): NodeInfo | null => {
     const { nodes, gap, fillsHeight } = nodeLayoutRef.current;
-    const height = containerRef.current?.clientHeight ?? 0;
-    if (nodes.length === 0 || height <= 0) return null;
+    const width = containerRef.current?.clientWidth ?? 0;
+    if (nodes.length === 0 || width <= 0) return null;
 
-    const pointerY = Math.max(0, Math.min(height, ratio * height));
-    const firstNodeY = nodes[0].topRatio * height;
-    const rawIndex = gap > 0 ? Math.round((pointerY - firstNodeY) / gap) : 0;
-    const nodeIndex = Math.max(0, Math.min(nodes.length - 1, rawIndex));
+    const pointerX = Math.max(0, Math.min(width, ratio * width));
+    const firstNodeX = nodes[nodes.length - 1].leftRatio * width;
+    const rawIndex = gap > 0 ? Math.round((pointerX - firstNodeX) / gap) : 0;
+    const positionFromLeft = Math.max(0, Math.min(nodes.length - 1, rawIndex));
+    const nodeIndex = nodes.length - 1 - positionFromLeft;
     const nearestNode = nodes[nodeIndex];
 
     if (!fillsHeight) {
-      const nodeY = nearestNode.topRatio * height;
+      const nodeX = nearestNode.leftRatio * width;
       const hitRadius = Math.max(10, gap / 2);
-      if (Math.abs(pointerY - nodeY) > hitRadius) return null;
+      if (Math.abs(pointerX - nodeX) > hitRadius) return null;
     }
     return nearestNode;
   }, []);
@@ -588,7 +593,7 @@ export const ChatMinimap = memo(function ChatMinimap({
     if (next) {
       cancelPreviewHide();
       setMinimapHovered(false);
-      setMouseYRatio(null);
+      setMouseXRatio(null);
     }
   }, [cancelPreviewHide, locked]);
 
@@ -597,7 +602,7 @@ export const ChatMinimap = memo(function ChatMinimap({
     previewHideTimerRef.current = setTimeout(() => {
       previewHideTimerRef.current = null;
       setMinimapHovered(false);
-      setMouseYRatio(null);
+      setMouseXRatio(null);
     }, PREVIEW_HIDE_DELAY);
   }, [cancelPreviewHide]);
 
@@ -608,21 +613,21 @@ export const ChatMinimap = memo(function ChatMinimap({
 
     draggingRef.current = true;
     showPreview();
-    const rect = event.currentTarget.getBoundingClientRect();
-    const pointerRatio = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
-    setMouseYRatio(pointerRatio);
-    const jumpToPointer = (clientY: number, behavior: ScrollBehavior) => {
-      const ratio = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+    const rect = event.currentTarget.parentElement?.getBoundingClientRect() ?? event.currentTarget.getBoundingClientRect();
+    const pointerRatio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    setMouseXRatio(pointerRatio);
+    const jumpToPointer = (clientX: number, behavior: ScrollBehavior) => {
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
       const node = findNearestNode(ratio);
       if (node) {
         scrollToNode(node, behavior);
       }
     };
 
-    jumpToPointer(event.clientY, "smooth");
+    jumpToPointer(event.clientX, "smooth");
     const onMove = (moveEvent: MouseEvent) => {
       if (!draggingRef.current) return;
-      jumpToPointer(moveEvent.clientY, "auto");
+      jumpToPointer(moveEvent.clientX, "auto");
     };
     const onUp = () => {
       draggingRef.current = false;
@@ -633,7 +638,7 @@ export const ChatMinimap = memo(function ChatMinimap({
     window.addEventListener("mouseup", onUp);
   }, [findNearestNode, scrollToNode, showPreview, visible]);
 
-  const nearestNode = mouseYRatio === null ? null : findNearestNode(mouseYRatio);
+  const nearestNode = mouseXRatio === null ? null : findNearestNode(mouseXRatio);
   const nearestNodeIndex = nearestNode?.index ?? null;
 
   useEffect(() => {
@@ -648,10 +653,10 @@ export const ChatMinimap = memo(function ChatMinimap({
 
   if (!visible) return null;
 
-  const lastNodeTop = positionedNodes.length > 0
-    ? positionedNodes[positionedNodes.length - 1].topRatio * minimapHeight
+  const rightmostNodeLeft = positionedNodes.length > 0
+    ? positionedNodes[0].leftRatio * minimapWidth
     : MINIMAP_PADDING;
-  const railHeight = Math.max(1, lastNodeTop - MINIMAP_PADDING);
+  const railWidth = Math.max(1, rightmostNodeLeft - MINIMAP_PADDING);
 
   return (
     <div
@@ -660,18 +665,20 @@ export const ChatMinimap = memo(function ChatMinimap({
       onMouseEnter={showPreview}
       onMouseLeave={schedulePreviewHide}
       onMouseMove={(event) => {
-        const rect = event.currentTarget.getBoundingClientRect();
-        setMouseYRatio((event.clientY - rect.top) / rect.height);
+        const rect = event.currentTarget.parentElement?.getBoundingClientRect() ?? event.currentTarget.getBoundingClientRect();
+        setMouseXRatio((event.clientX - rect.left) / rect.width);
       }}
       style={{
-        width: MINIMAP_WIDTH,
+        height: MINIMAP_HEIGHT,
         flexShrink: 0,
         position: "relative",
         cursor: "pointer",
         userSelect: "none",
-        borderLeft: "1px solid var(--border)",
+        boxSizing: "border-box",
+        borderBottom: "1px solid var(--border)",
         background: "var(--bg-panel)",
         overflow: "visible",
+        width: "100%",
       }}
     >
       {turnsBefore > 0 && (
@@ -679,29 +686,29 @@ export const ChatMinimap = memo(function ChatMinimap({
           data-minimap-earlier=""
           style={{
             position: "absolute",
-            left: "50%",
-            top: 0,
-            height: MINIMAP_PADDING,
-            width: 1,
-            background: "repeating-linear-gradient(to bottom, var(--text-dim) 0 2px, transparent 2px 4px)",
-            transform: "translateX(-50%)",
+            top: "50%",
+            left: rightmostNodeLeft,
+            width: MINIMAP_PADDING,
+            height: 1,
+            background: "repeating-linear-gradient(to right, var(--text-dim) 0 2px, transparent 2px 4px)",
+            transform: "translateY(-50%)",
             zIndex: 0,
           }}
         />
       )}
       <div
+        data-minimap-rail=""
         style={{
           position: "absolute",
-          left: "50%",
-          top: MINIMAP_PADDING,
-          height: railHeight,
-          width: 1,
+          top: "50%",
+          left: MINIMAP_PADDING,
+          width: railWidth,
+          height: 1,
           background: "var(--border)",
-          transform: "translateX(-50%)",
+          transform: "translateY(-50%)",
           zIndex: 0,
         }}
       />
-
       {positionedNodes.map((node) => {
         const isNearest = minimapHovered && nearestNode?.index === node.index;
         const isActive = activeIndex === node.index;
@@ -713,11 +720,11 @@ export const ChatMinimap = memo(function ChatMinimap({
             data-minimap-node-active={isActive ? "" : undefined}
             style={{
               position: "absolute",
-              top: `${node.topRatio * 100}%`,
-              transform: "translateY(-50%)",
-              left: 0,
-              right: 0,
-              height: Math.max(1, nodeGap),
+              left: `${node.leftRatio * 100}%`,
+              transform: "translateX(-50%)",
+              top: 0,
+              bottom: 0,
+              width: Math.max(1, nodeGap),
               display: "flex",
               alignItems: "center",
               justifyContent: "center",

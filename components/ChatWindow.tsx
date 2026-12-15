@@ -142,7 +142,7 @@ interface Props {
   /** Keeps the completion sound's audio running until the returned release is called. */
   holdAudio?: () => () => void;
 }
-const CHAT_MINIMAP_WIDTH = 36;
+const CHAT_MINIMAP_HEIGHT = 36;
 const CHAT_COLUMN_PADDING = 16;
 
 function hasFinalAssistantAnswer(message: AgentMessage): boolean {
@@ -791,7 +791,7 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
   // content box is the gutter, fractional where zoom makes it so.
   const chatRootRef = useRef<HTMLDivElement | null>(null);
   const transcriptShown = !loading && !error && !isEmptyNew;
-  const showsMinimapRail = !isMobile && !isEmptyNew;
+  const showsMinimapBar = !isMobile && !isEmptyNew;
   useLayoutEffect(() => {
     const root = chatRootRef.current;
     const container = scrollContainerRef.current;
@@ -1047,6 +1047,25 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
         </div>
       )}
 
+      {/* Turn navigation as a horizontal bar at the top of the chat: its
+          height is reserved while it hides (a transcript that does not
+          scroll yet, a scroll restore), so the transcript does not jump
+          when it appears. */}
+      {showsMinimapBar && (
+        <div style={{ height: CHAT_MINIMAP_HEIGHT, flexShrink: 0, width: "100%" }}>
+          {pendingScrollRestore ? null : (
+            <ChatMinimap
+              messages={messages}
+              getStreamingMessage={getStreamingMessage}
+              scrollContainer={scrollContainerRef}
+              messageRefs={messageRefs}
+              onRevealHistory={revealHistoryForMinimap}
+              turnsBefore={earlierTurnCount}
+              turnAnchors={turnAnchors}
+            />
+          )}
+        </div>
+      )}
       <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
         {/* Inside the transcript's box, not the whole column: the shelf ends
             above the composer and scrolls there instead of covering it (#1780). */}
@@ -1056,7 +1075,7 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
             top: 12,
             bottom: 12,
             left: 0,
-            right: isMobile ? 0 : CHAT_MINIMAP_WIDTH,
+            right: 0,
             zIndex: 40,
             display: "flex",
             // Toasts live in the top-right corner
@@ -1388,11 +1407,6 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
             </div>
           </div>
         </div>
-        {/* The minimap's room is kept while it hides (a transcript that does
-            not scroll yet, a scroll restore): the column stays put when it
-            shows, and the composer's 52px keeps matching it (#1991). The
-            minimap itself is the chat's full-height rail below. */}
-        {isMobile ? null : <div aria-hidden="true" style={{ width: CHAT_MINIMAP_WIDTH, flexShrink: 0 }} />}
         </>}
       </div>
 
@@ -1411,8 +1425,8 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
               position: "absolute",
               bottom: "100%",
               left: 0,
-              // Centred over the transcript's column: the minimap and the scrollbar's gutter stay out.
-              right: `calc(${isMobile ? 0 : CHAT_MINIMAP_WIDTH}px + var(--chat-scrollbar, 0px))`,
+              // Centred over the transcript's column: only the scrollbar's gutter stays out.
+              right: "var(--chat-scrollbar, 0px)",
               display: "flex",
               justifyContent: "center",
               paddingBottom: 10,
@@ -1439,7 +1453,7 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
             .new-session-context in app/globals.css; the side padding and
             width are inline here). */}
         {isEmptyNew && (
-          <div className="new-session-hero" style={{ paddingLeft: 16, paddingRight: isMobile ? 16 : 52 }}>
+          <div className="new-session-hero" style={{ paddingLeft: 16, paddingRight: 16 }}>
             <div className="new-session-hero-inner" style={{ maxWidth: "var(--chat-content-max-width, 820px)" }}>
               <div className="new-session-brand">
                 <Image src="/icons/icon-192.png" width={40} height={40} alt="" priority className="new-session-logo" />
@@ -1457,8 +1471,7 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
           </div>
         )}
         {chatInputElement}
-        {/* The status shelf ends at the minimap's rail, as the composer does. */}
-        <div style={{ flexShrink: 0, minWidth: 0, marginRight: showsMinimapRail ? CHAT_MINIMAP_WIDTH : 0 }}>
+        <div style={{ flexShrink: 0, minWidth: 0 }}>
           <ExtensionStatusBar
             statuses={extensionStatuses}
             widgets={extensionWidgets}
@@ -1468,24 +1481,7 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
           />
         </div>
       </div>
-      {/* The minimap's rail runs the chat's full height, beside the composer
-          as well as the transcript (#2088): the composer's right padding and
-          the transcript's spacer above keep its room. */}
-      {showsMinimapRail && (
-        <div style={{ position: "absolute", top: 0, right: 0, bottom: 0, display: "flex", width: CHAT_MINIMAP_WIDTH }}>
-          {pendingScrollRestore ? null : (
-            <ChatMinimap
-              messages={messages}
-              getStreamingMessage={getStreamingMessage}
-              scrollContainer={scrollContainerRef}
-              messageRefs={messageRefs}
-              onRevealHistory={revealHistoryForMinimap}
-              turnsBefore={earlierTurnCount}
-              turnAnchors={turnAnchors}
-            />
-          )}
-        </div>
-      )}
+
       {isEmptyNew && <div className="min-h-0 flex-1" />}
       {forkPickerOpen && (
         <DirectoryPicker

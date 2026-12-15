@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { registerHooks } from "node:module";
 import test from "node:test";
 import React from "react";
@@ -65,4 +66,12 @@ test("counts no tool calls for non-assistant or string-content messages", () => 
   assert.equal(countToolCalls({ role: "user", content: "run the tests" }), 0);
   assert.equal(countToolCalls({ role: "assistant", content: "plain string" }), 0);
   assert.equal(countToolCalls({ role: "assistant" }), 0);
+});
+
+test("the most recent turn takes the leftmost dot (bar reads newest to oldest)", async () => {
+  const source = await readFile(new URL("./ChatMinimap.tsx", import.meta.url), "utf8");
+  assert.match(source, /leftRatio: \(MINIMAP_PADDING \+ \(allNodes\.length - 1 - index\) \* gap\) \/ width,/);
+  assert.match(source, /const firstNodeX = nodes\[nodes\.length - 1\]\.leftRatio \* width;/);
+  assert.match(source, /const nodeIndex = nodes\.length - 1 - positionFromLeft;/);
+  assert.match(source, /positionedNodes\[0\]\.leftRatio \* minimapWidth/);
 });

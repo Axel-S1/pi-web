@@ -2134,7 +2134,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
             </div>
           )}
           {argumentCompletionVisible && !extensionUiOpen && (
-            <div ref={argumentCompletionMenuRef} role="listbox" aria-label={t("chat.slashCommands", { label: slashCommandCountLabel })} style={{ ...paletteShellStyle(argumentCompletionMaxHeight === null ? "min(48vh, 360px)" : `min(48vh, 360px, ${argumentCompletionMaxHeight}px)`), zIndex: 121 }}>
+            <div ref={argumentCompletionMenuRef} role="listbox" className="composer-palette" aria-label={t("chat.slashCommands", { label: slashCommandCountLabel })} style={{ ...paletteShellStyle(argumentCompletionMaxHeight === null ? "min(48vh, 360px)" : `min(48vh, 360px, ${argumentCompletionMaxHeight}px)`), zIndex: 121 }}>
               <div style={paletteHeaderStyle()}>
                 <span>{t("chat.slashCommands", { label: argumentCompletions.length === 1 ? t("chat.match") : t("chat.matches", { count: argumentCompletions.length }) })}</span>
                 <span style={{ fontFamily: "var(--font-mono)" }}>{t("chat.tabEnter")}</span>
@@ -2155,6 +2155,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
           {slashMenuOpen && slashQuery !== null && !extensionUiOpen && (
             <div
               ref={slashMenuRef}
+              className="composer-palette"
               style={paletteShellStyle(slashMenuMaxHeight === null
                 ? "min(72.8vh, 598px)"
                 : `min(72.8vh, 598px, ${slashMenuMaxHeight}px)`)}
@@ -2480,7 +2481,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
             );
           })()}
           <div
-            className={stackedComposer ? undefined : "chat-composer-row"}
+            className={`chat-composer${compact ? " chat-composer-compact" : ""}${stackedComposer ? "" : " chat-composer-row"}`}
             style={{
               minWidth: 0,
               display: "flex",

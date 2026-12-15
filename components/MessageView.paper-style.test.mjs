@@ -14,7 +14,7 @@ const { I18nProvider } = await jiti.import("@/hooks/useI18n");
 
 const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 
-/** The last rule for `selector` (the light theme's own block comes after `:root, [data-theme="light"]`). */
+/** The last rule for `selector`. */
 function rule(selector) {
   const start = globals.lastIndexOf(`${selector} {`);
   assert.notEqual(start, -1, selector);
@@ -36,8 +36,8 @@ test("a user bubble's border is the theme's --user-border, blue where a theme se
   );
 
   assert.match(html, /border:1px solid var\(--user-border, rgba\(59,130,246,0\.2\)\)/);
-  // Only the light theme sets it: `:root` would hand it to every theme.
-  assert.match(rule('[data-theme="light"]'), /--user-border: var\(--border\);/);
+  // The single theme is dark and sets no --user-border, so the fallback applies.
+  assert.doesNotMatch(globals, /--user-border:/);
 });
 
 test("a quote has its left rule and no fill, a table no stripes", () => {

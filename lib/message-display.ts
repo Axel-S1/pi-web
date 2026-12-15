@@ -213,8 +213,31 @@ export function isAssistantTruncated(
   return !options.isStreaming && message.stopReason === "length";
 }
 
-/** Text, an image, or a tool call is an answer. Thinking alone is not. */
+/** A text block whose whole (trimmed) content is tool-call markup the model wrote as prose. */
+export function containsOnlyMarkupToolCall(text: string): boolean {
+  const trimmed = text.trim();
+  const startsAsMarkup = trimmed.startsWith("<atem:function_calls") || /^<antml:invoke\b/.test(trimmed);
+  return startsAsMarkup
+    && (trimmed.endsWith("</" + "atem:function_calls>") || /<antml:invoke\b[^>]*name="[^"]+"[^>]*(\/>|>\s*<\/antml:invoke>)$/.test(trimmed));
+}
+
+/**
+ * A reply whose only visible content is tool-call markup written as text:
+ * nothing ran, and nothing was answered. Loading it from the session file
+ * must not dress it up as a final answer; live it is already recovered by
+ * the wrapper's auto-continue (lib/agent-session-wrapper.ts).
+ */
+export function isMarkupOnlyAssistantMessage(message: AssistantMessage, options: DisplayOptions = {}): boolean {
+  if (options.isStreaming) return false;
+  const blocks = getDisplayableAssistantBlocks(message, options).filter((block) => block.type !== "thinking");
+  return blocks.length > 0
+    && blocks.every((block) => block.type === "text" && containsOnlyMarkupToolCall(block.text))
+    && (message.stopReason === "stop" || message.stopReason === "length");
+}
+
+/** Text, an image, or a tool call is an answer. Thinking alone is not. Markup-only text answered nothing. */
 export function hasAssistantAnswer(message: AssistantMessage): boolean {
+  if (isMarkupOnlyAssistantMessage(message)) return false;
   return (message.content ?? []).some((block) => {
     if (block.type === "text") return block.text.trim().length > 0;
     return block.type === "image" || block.type === "toolCall";
@@ -222,6 +245,8 @@ export function hasAssistantAnswer(message: AssistantMessage): boolean {
 }
 
 function isFinalAnswerBlock(block: AssistantContentBlock): boolean {
+  // Markup-only text answered nothing; it is process, not the final answer.
+  if (block.type === "text" && containsOnlyMarkupToolCall(block.text)) return false;
   return block.type === "text" || block.type === "image";
 }
 
@@ -252,7 +277,7 @@ export function countToolCallBlocks(blocks: AssistantContentBlock[]): number {
  */
 export function collapsesProcessDetails(answer: AssistantMessage | null): boolean {
   return (answer?.content ?? []).some((block) => (
-    block.type === "image" || (block.type === "text" && block.text.trim().length > 0)
+    block.type === "image" || (block.type === "text" && block.text.trim().length > 0 && !containsOnlyMarkupToolCall(block.text))
   ));
 }
 

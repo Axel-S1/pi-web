@@ -12,7 +12,7 @@ import { copyText } from "@/lib/clipboard";
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { parseCompactionSummary } from "@/lib/compaction-summary";
-import { getAssistantErrorMessage, getThinkingPreview, hasAssistantAnswer, isAssistantAborted, isAssistantTruncated, isEmptyThinkingBlock, splitThinkingPieces } from "@/lib/message-display";
+import { containsOnlyMarkupToolCall, getAssistantErrorMessage, getThinkingPreview, hasAssistantAnswer, isAssistantAborted, isAssistantTruncated, isEmptyThinkingBlock, isMarkupOnlyAssistantMessage, splitThinkingPieces } from "@/lib/message-display";
 import { imageSrc } from "@/lib/image-content";
 import { stripAnsi } from "@/lib/ansi";
 import { sliceText } from "@/lib/text-cut";
@@ -704,6 +704,7 @@ function AssistantMessageView({
     .filter(({ block }) => !isEmptyThinkingBlock(block, { isStreaming })), [message.content, isStreaming]);
   const blocks = useMemo(() => blockItems.map(({ block }) => block), [blockItems]);
   const providerError = getAssistantErrorMessage(message, { isStreaming });
+  const markupOnly = isMarkupOnlyAssistantMessage(message, { isStreaming });
   const aborted = isAssistantAborted(message, { isStreaming });
   const truncated = isAssistantTruncated(message, { isStreaming });
   const unansweredTruncation = truncated && !hasAssistantAnswer(message);
@@ -765,7 +766,7 @@ function AssistantMessageView({
     return map;
   }, [toolResults, message.timestamp]);
 
-  const textContent = blocks
+  const textContent = markupOnly ? "" : blocks
     .filter((b): b is TextContent => b.type === "text")
     .map((b) => b.text)
     .join("\n");
@@ -853,6 +854,24 @@ function AssistantMessageView({
           <BlockView key={originalIndex} block={block} searchTarget={block === searchBlock} toolResults={toolResults} toolsNotRun={aborted || providerError !== null} isStreaming={isStreaming} streamingDuration={streamingDurations.get(originalIndex) ?? (block.type === "thinking" ? thinkingDurationFromFile : undefined)} toolCallDurations={toolCallDurations} toolClocks={toolClocks} cwd={cwd} onOpenFile={onOpenFile} onOpenSubagent={onOpenSubagent} sessionId={sessionId} entryId={entryId} blockIndex={originalIndex} />
         ))}
       </div>
+
+      {markupOnly && (
+        <div
+          role="note"
+          style={{
+            marginTop: blocks.length > 0 ? 8 : 0,
+            padding: "7px 10px",
+            border: "1px solid rgba(234,179,8,0.3)",
+            borderRadius: 6,
+            background: "rgba(234,179,8,0.07)",
+            color: "var(--warning)",
+            fontSize: 12,
+            lineHeight: 1.5,
+          }}
+        >
+          This reply was a tool call written as text, so nothing ran. Send a message to continue the task.
+        </div>
+      )}
 
       {providerError && (
         <div
@@ -965,6 +984,20 @@ function BlockView({ block, searchTarget, toolResults, toolsNotRun, isStreaming,
 function TextBlock({ block, isStreaming, cwd, onOpenFile }: { block: TextContent; isStreaming?: boolean; cwd?: string; onOpenFile?: (filePath: string, target?: FileLinkTarget) => void }) {
   // pi's TUI hands the text to the terminal, which draws a model's escape sequences as styling;
   // a browser would show them as raw "[38;5;5m" (#1753).
+  // A completed block that is only tool-call markup the model wrote as prose
+  // (nothing ran) is drawn dimmed and collapsed, not as a final answer.
+  if (!isStreaming && containsOnlyMarkupToolCall(block.text)) {
+    return (
+      <details style={{ margin: "2px 0" }}>
+        <summary style={{ cursor: "pointer", fontSize: 11, color: "var(--text-dim)", fontStyle: "italic", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          Tool call written as text (nothing ran) — click to inspect
+        </summary>
+        <div style={{ marginTop: 6, fontFamily: "var(--font-mono)", fontSize: 12, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere", color: "var(--text-dim)", maxHeight: 320, overflowY: "auto" }}>
+          {stripAnsi(block.text)}
+        </div>
+      </details>
+    );
+  }
   return <SafeMarkdownBody isStreaming={isStreaming} cwd={cwd} onOpenFile={onOpenFile}>{stripAnsi(block.text)}</SafeMarkdownBody>;
 }
 

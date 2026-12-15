@@ -156,6 +156,47 @@ export function chatOnlyExtensionModelError(provider: string, modelId: string): 
 
 export const MCP_WAIT_STOPPED_MESSAGE = "Stopped while MCP servers were connecting; the message was not sent.";
 
+/**
+ * Nudge resubmitted when a run ends with tool-call markup emitted as plain
+ * text (see `runEndedWithMarkupToolCall`): such a run is not a finished
+ * answer, so the model is told to continue with structured tools.
+ */
+export const MARKUP_CONTINUATION_MESSAGE =
+  "[continue: your last reply ended by emitting a tool call as plain text markup instead of a structured tool call, so nothing ran. Continue the task now, issuing real structured tool calls.]";
+
+/** Consecutive markup-only ends tolerated per prompt before giving up. */
+export const MAX_MARKUP_CONTINUATIONS = 3;
+
+/** True when an assistant message ends with tool-call markup in plain text. */
+export function runEndedWithMarkupToolCall(message: unknown): boolean {
+  const content = (message as { content?: unknown } | undefined)?.content;
+  if (!Array.isArray(content)) return false;
+  for (const block of content) {
+    if (block && typeof block === "object" && (block as { type?: unknown }).type === "toolCall") return false;
+  }
+  for (const block of content) {
+    if (!block || typeof block !== "object") continue;
+    const record = block as { type?: unknown; text?: unknown };
+    if (record.type !== "text" || typeof record.text !== "string") continue;
+    const text = record.text.trimEnd();
+    if (text.endsWith("</atem:function_calls>") || /<antml:invoke\b[^>]*name="[^"]+"[^>]*(\/>|>\s*<\/antml:invoke>)$/.test(text)) return true;
+  }
+  return false;
+}
+
+/** PI_WEB_AUTO_CONTINUE_MARKUP: unset/blank/"1"/"true" enable, "0"/"false" disable. */
+export function resolveAutoContinueMarkup(rawValue: string | undefined = process.env.PI_WEB_AUTO_CONTINUE_MARKUP): boolean {
+  if (rawValue !== undefined && rawValue.trim() !== "") {
+    const value = rawValue.trim().toLowerCase();
+    if (value === "0" || value === "false") return false;
+    if (value === "1" || value === "true") return true;
+    console.warn(`[pi-web] unrecognised PI_WEB_AUTO_CONTINUE_MARKUP "${rawValue}", treating as enabled`);
+  }
+  return true;
+}
+
+export const AUTO_CONTINUE_MARKUP_ENABLED = resolveAutoContinueMarkup();
+
 /** A running `!` command's output tail sent to the page (UTF-16 units), and how often (createBashOutputSnapshots). */
 const BASH_OUTPUT_TAIL_CHARS = 16 * 1024;
 const BASH_OUTPUT_INTERVAL_MS = 150;
@@ -361,6 +402,10 @@ export class AgentSessionWrapper {
   // Whether the last run ended because it was stopped (pi 1.1's `agent_settled.aborted`), not finished.
   private lastRunAborted = false;
   private readonly manualCompactionWork = new Set<Promise<void>>();
+  // Consecutive markup-only run ends since the last real prompt (or agent_start).
+  private markupContinuations = 0;
+  // Set at a real message_end whose assistant text is markup-only; consumed at agent_settled.
+  private lastRunEndedWithMarkupToolCall = false;
   private readonly compactWithoutContinuation: AgentSessionLike["compact"] | undefined;
   private promptAdmissionTail: Promise<void> = Promise.resolve();
   private extensionsBound = false;
@@ -633,8 +678,16 @@ export class AgentSessionWrapper {
       if (event.type === "agent_start") {
         this.agentRunNeedsCompletion = true;
         this.lastRunAborted = false;
+        this.markupContinuations = 0;
       }
-      if (event.type === "agent_settled") this.lastRunAborted = event.aborted === true;
+      if (event.type === "message_end") {
+        const message = (event as { message?: unknown }).message as { role?: unknown } | undefined;
+        if (message?.role === "assistant") this.lastRunEndedWithMarkupToolCall = runEndedWithMarkupToolCall(message);
+      }
+      if (event.type === "agent_settled") {
+        this.lastRunAborted = event.aborted === true;
+        this.maybeContinueAfterMarkupRun();
+      }
       if (event.type === "agent_end") {
         invalidateSessionListCache();
         // Every tool call of the run has finished; nothing is left to replay.
@@ -656,6 +709,13 @@ export class AgentSessionWrapper {
         ? liveToolExecutionEvent(event, this.activeToolEvents.size > 0
           || (!this.inner.agent.signal?.aborted && this.pendingParallelToolCalls.size > 0))
         : event;
+      // Hold a markup-only agent_settled back: the wrapper continues the run
+      // and emits it once the continuation settles (or when it gives up), so
+      // the page never shows a finished run that is about to resume.
+      if (event.type === "agent_settled" && this.lastRunEndedWithMarkupToolCall && AUTO_CONTINUE_MARKUP_ENABLED
+        && this.markupContinuations < MAX_MARKUP_CONTINUATIONS && !this.lastRunAborted && this.isAlive()) {
+        return;
+      }
       this.emit(
         liveEvent.type === "message_end" ? this.withTranscriptNotices(liveEvent)
           : liveEvent,
@@ -751,6 +811,45 @@ export class AgentSessionWrapper {
         if (id.startsWith(nestedPrefix)) this.activeToolEvents.delete(id);
       }
     }
+  }
+
+  /**
+   * A run that ended on tool-call markup emitted as text produced no tool
+   * calls and no answer: resubmit it as a follow-up so the model re-issues
+   * the call structurally, instead of leaving the user to type "continue".
+   * Bounded by MAX_MARKUP_CONTINUATIONS per prompt.
+   */
+  private continueAfterMarkupRun(): void {
+    this.markupContinuations += 1;
+    this.pendingPromptCount += 1;
+    const finish = () => {
+      this.pendingPromptCount = Math.max(0, this.pendingPromptCount - 1);
+      this.resetIdleTimer();
+      this.notifyAgentRunCompleteIfIdle();
+      this.checkExtensionShutdown();
+      this.emit(this.promptDoneEvent());
+    };
+    void (async () => {
+      try {
+        await this.inner.followUp(MARKUP_CONTINUATION_MESSAGE);
+        await this.inner.waitForIdle();
+      } catch (error) {
+        console.error("[pi-web] markup continuation failed:", error instanceof Error ? error.message : error);
+      }
+      finish();
+    })();
+  }
+
+  /** agent_settled: continue a markup-only end, or release the held event. */
+  private maybeContinueAfterMarkupRun(): void {
+    if (!this.lastRunEndedWithMarkupToolCall) return;
+    this.lastRunEndedWithMarkupToolCall = false;
+    if (!AUTO_CONTINUE_MARKUP_ENABLED || this.lastRunAborted || !this.isAlive()
+      || this.markupContinuations >= MAX_MARKUP_CONTINUATIONS) {
+      this.emit({ type: "agent_settled", aborted: this.lastRunAborted });
+      return;
+    }
+    this.continueAfterMarkupRun();
   }
 
   private notifyAgentRunCompleteIfIdle(): void {
@@ -1829,6 +1928,8 @@ export class AgentSessionWrapper {
       }
 
       void prompt.then(async () => {
+        // A fresh prompt restarts the markup-continuation budget.
+        this.markupContinuations = 0;
         // Compatibility fallback if a future SDK resolves without invoking
         // the internal callback. This waits for the run, but never acks early.
         acceptPreflight();
@@ -2157,6 +2258,7 @@ export class AgentSessionWrapper {
     if (this.idleTimer) clearTimeout(this.idleTimer);
     if (this.inner.isBashRunning) this.inner.abortBash();
     this.unsubscribe?.();
+    this.lastRunEndedWithMarkupToolCall = false;
     this.ui.cancelExtensionUi();
     this.ui.pendingUiResponses.clear();
     this.ui.pendingUiRequests.clear();

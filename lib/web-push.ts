@@ -3,7 +3,6 @@ import { dirname, join } from "path";
 import webpush from "web-push";
 import { writePrivateFileAtomicSync } from "./atomic-file";
 import { enLocale } from "./i18n/messages/en";
-import { getLocalePlugin } from "./i18n/registry";
 import { getAgentDir } from "./session-reader";
 
 export interface PushSubscriptionRecord {
@@ -98,12 +97,10 @@ function pushStatusCode(error: unknown): number | undefined {
 }
 
 /**
- * Locale lookup for push payloads. The browser reports its UI locale when it
- * subscribes; unknown locales fall back to English.
+ * Push payload text. English-only: the `locale` argument is accepted for
+ * compatibility with existing subscription records and ignored.
  */
-export function localeText(locale: string, key: "sessionComplete" | "taskFinished"): string {
-  const localized = getLocalePlugin(locale)?.messages[key === "sessionComplete" ? "i18n.sessionComplete" : "i18n.taskFinished"];
-  if (localized) return localized;
+export function localeText(_locale: string, key: "sessionComplete" | "taskFinished"): string {
   const message = enLocale.messages[key === "sessionComplete" ? "i18n.sessionComplete" : "i18n.taskFinished"];
   return message ?? (key === "sessionComplete" ? "Session complete" : "Task finished.");
 }

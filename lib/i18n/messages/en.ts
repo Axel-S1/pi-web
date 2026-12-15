@@ -1,12 +1,9 @@
-import type { LocalePlugin } from "../types";
-
 /**
- * Pi Web 内置英语消息：every key the UI may ask for. Its keys are `MessageKey`, so a key
- * missing here fails `tsc`, and every other locale must have exactly these keys.
+ * Pi Web English messages: every key the UI may ask for. Its keys are `MessageKey`, so a key
+ * missing here fails `tsc`.
  */
 export const enMessages = {
   "common.ok": "OK",
-  "common.language": "Language",
   "common.models": "Models",
   "common.skills": "Skills",
   "common.agents": "Sub-agents",
@@ -1881,9 +1878,10 @@ export const enMessages = {
   "i18n.extensionInputNeeded": "An extension is waiting for your input.",
 } satisfies Record<string, string>;
 
-/** Pi Web 内置英语语言包。 */
-export const enLocale: LocalePlugin = {
-  id: "en",
+/** English is the only locale pack. `enLocale` is kept as a thin shim for
+ * existing imports/tests; there is no other locale to register. */
+export const enLocale = {
+  id: "en" as const,
   label: "English",
   messages: enMessages,
 };

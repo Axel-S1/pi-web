@@ -17,7 +17,7 @@ const {
   scrambleFrameCount,
 } = await jiti.import("./PiWebTitle.tsx");
 const { SIDEBAR_MIN_WIDTH } = await jiti.import("@/lib/panel-layout.ts");
-const { getLocalePlugin } = await jiti.import("@/lib/i18n/registry.ts");
+const { enLocale } = await jiti.import("@/lib/i18n/messages/en.ts");
 
 const css = await readFile(new URL("../app/sidebar.css", import.meta.url), "utf8");
 const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
@@ -72,12 +72,10 @@ test("the brand is a button named for what its click shows, with the brand's tex
   const pi = process.env.NEXT_PUBLIC_PI_VERSION ?? "0.0.0";
   assert.equal(html, `<button type="button" class="sidebar-brand" aria-label="Pi Web, versions: web ${app}, pi ${pi}">Pi Web</button>`);
   assert.doesNotMatch(html, /style=/, "no inline styles: its look is app/sidebar.css's");
-  // In every language, with the visible name in it.
-  for (const locale of ["en", "zh-CN", "zh-TW"]) {
-    const label = getLocalePlugin(locale).messages["sidebar.brandLabel"];
-    assert.ok(label?.startsWith("Pi Web"), `${locale}: ${label}`);
-    assert.match(label, /\{app\}[\s\S]*\{pi\}/);
-  }
+  // English-only: the visible name is in it.
+  const label = enLocale.messages["sidebar.brandLabel"];
+  assert.ok(label?.startsWith("Pi Web"), label);
+  assert.match(label, /\{app\}[\s\S]*\{pi\}/);
 });
 
 test("the brand's text sits in the chevron column and is never cut", async () => {

@@ -27,16 +27,17 @@ const {
 } = await jiti.import("./mcp-add-helpers.ts");
 const { MCP_IMPORT_NOTE_CODES, parseMcpImport, fillMcpImportFields } = await jiti.import("@/lib/mcp-import.ts");
 const { translateMessage } = await jiti.import("@/lib/i18n/format.ts");
-const { getLocalePlugin, getSupportedLocales } = await jiti.import("@/lib/i18n/registry.ts");
+const { enLocale } = await jiti.import("@/lib/i18n/messages/en.ts");
+const { getSupportedLocales } = await jiti.import("@/lib/i18n/format.ts");
 const helperSource = await readFile(new URL("./mcp-add-helpers.ts", import.meta.url), "utf8");
 const paneSource = await readFile(new URL("./McpAddServer.tsx", import.meta.url), "utf8");
 
-const messages = Object.fromEntries(getSupportedLocales().map((id) => [id, getLocalePlugin(id).messages]));
+const messages = { en: enLocale.messages };
 const translator = (locale) => (key, params) => translateMessage(locale, key, messages, params);
 const t = translator("en");
 
 // One note per code, and one per variant, with the parameters the importer writes for it. A new
-// code without a line here fails, so its words cannot be forgotten in any locale.
+// code without a line here fails, so its words cannot be forgotten.
 const SAMPLES = {
   "empty-input": [{}],
   "unrecognized-input": [{}],
@@ -131,7 +132,7 @@ const SAMPLES = {
   "userinfo-moved-to-header": [{}],
 };
 
-test("every importer note has words in every locale, each variant included, with nothing left to fill in", () => {
+test("every importer note has English words, each variant included, with nothing left to fill in", () => {
   assert.deepEqual(Object.keys(SAMPLES).sort(), [...MCP_IMPORT_NOTE_CODES].sort(), "one sample per note code");
   assert.equal(MCP_IMPORT_NOTE_CODES.length, 84);
   for (const locale of getSupportedLocales()) {
@@ -531,7 +532,7 @@ test("the pi-config toggle is offered only where the importer reads the paste di
   assert.equal(mcpFieldTakesVariable(fields.find((field) => field.targets[0].path[0] === "args")), false, "pi substitutes nothing in args");
 });
 
-test("the helpers and the pane only use words from the locale files", () => {
+test("the helpers and the pane only use words from the English pack", () => {
   const keys = [
     ...[...paneSource.matchAll(/\bt\("([^"]+)"/g)].map((match) => match[1]),
     ...[...`${paneSource}\n${helperSource}`.matchAll(/"((?:mcp|config|skills)\.[\w.-]+)"/g)].map((match) => match[1]),

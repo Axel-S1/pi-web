@@ -1,5 +1,4 @@
 import { addSubscription, type PushSubscriptionRecord } from "@/lib/web-push";
-import { getLocalePlugin } from "@/lib/i18n/registry";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +30,7 @@ export async function POST(req: Request): Promise<Response> {
     return Response.json({ error: "Invalid push subscription" }, { status: 400 });
   }
 
-  const locale = typeof body.locale === "string" ? getLocalePlugin(body.locale)?.id ?? "en" : "en";
+  const locale = "en"; // English-only
   await addSubscription({
     endpoint: body.subscription.endpoint,
     keys: body.subscription.keys,

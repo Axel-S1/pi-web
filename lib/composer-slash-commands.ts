@@ -31,6 +31,11 @@ export const BUILTIN_SLASH_COMMANDS: BuiltinSlashCommand[] = [
   // case is a side question during a long parent run, so it must be offered
   // mid-stream. The fork is file-level, never touching the running agent.
   { name: "side", description: "chat.commandSide", source: "builtin", availableWhileStreaming: true },
+  // The chat bar's Full history and Generate title buttons became commands
+  // (TARGET-LAYOUT.md phase 3): each opens or writes, never prompts, so a run
+  // must not swallow it as text for the model.
+  { name: "history", description: "chat.commandHistory", source: "builtin", availableWhileStreaming: true },
+  { name: "title", description: "chat.commandTitle", source: "builtin", availableWhileStreaming: true },
 ];
 
 export function getBuiltinSlashCommand(message: string): BuiltinSlashCommand | undefined {

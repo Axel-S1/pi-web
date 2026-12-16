@@ -59,14 +59,36 @@ these tokens. Changing surfaces after the components would mean restyling twice.
 - Acceptance: header no longer shares the 36px cell rhythm with the chat bar; the
   resize handle still works; header `data-fit` cases (1, 2) still look right.
 
-### Phase 3 — Chat column loses its bar
-- `components/AppShell.tsx` (~2461): the center top bar's contents (Full history,
-  Generate title, Agents, System, Tools, file toggle) are relocated: session
-  actions → sidebar row menu / right panel **Session** card; System/Tools → right
-  panel **Context** card. The bar stays as a 36px strip holding only the sidebar
-  toggle and the file-panel toggle until phase 4 gives them a home.
-- Acceptance: every action still reachable, `holdAudio`/`unlockAudio`/stats centre
-  unaffected, mobile toolbar (`data-mobile-toolbar`) unchanged.
+
+
+### Phase 3 — Chat column loses its bar (the five actions move out first)
+Split by what each action acts on, decided in m00614; nothing is dropped, four
+things move and two become `/` commands.
+
+- **System** (prompt + info) → **stays where it is** (m00666: the Settings move
+  needs `systemPrompt`/`systemTools` threaded through, too much for now). It keeps
+  its cell until a later phase decides.
+- **Tools** (active tool list) and **Agents** (subagent switcher) → the right
+  panel, each its own tab. Both components already exist (`ToolDefinitionsPanel`,
+  `AgentSessionPanel`); the panel's `Tab` union gains the two kinds. **These two
+  wait for phase 4**, which builds the panel's tabs (m00614: right panel later).
+- **Full history** → `/history` slash command. Register in
+  `lib/composer-slash-commands.ts:22` `BUILTIN_SLASH_COMMANDS`, handle in
+  `hooks/useAgentSession.ts:2200` `handleBuiltinSlashCommand` (the body is today's
+  `handleViewFullHistory`, `components/AppShell.tsx:1603` — a `window.open` of
+  the export URL).
+- **Generate title** → `/title` slash command, same two files; body is today's
+  `handleAutoName` (`components/AppShell.tsx:1229`), which POSTs
+  `/api/sessions/{id}/auto-name`. Its button state (`autoNameStatus`, the
+  spinner/✓/error cells) collapses into a success/error notice, and
+  `autoNameStatus`/`autoNameTimerRef` leave AppShell.
+- Phase 3 itself is the two that need nothing built: `/history` and `/title`.
+  The bar keeps its System, Tools and Agents cells until later phases give them
+  homes; it goes when the last cell does.
+- Acceptance: `/history` and `/title` appear in the palette, run while idle and
+  mid-stream where they should, and report through notices; the two buttons are
+  gone from the bar and its remaining cells still work; `tsc`, the palette and
+  slash-command tests, and the mobile toolbar (`data-mobile-toolbar`) unchanged.
 
 ### Phase 4 — Right panel becomes a start surface
 - `components/AppShell.tsx` (~2984): the right panel keeps its tab strip but gains a

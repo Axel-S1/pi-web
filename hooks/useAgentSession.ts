@@ -157,7 +157,7 @@ export interface SlashCommandInfo {
 
 export type BuiltinSlashCommandResult =
   | { handled: false }
-  | { handled: true; message?: string; error?: string; action?: "openSessionStats" | "openSettings" | "compact" | "openSideChat" };
+  | { handled: true; message?: string; error?: string; action?: "openSessionStats" | "openSettings" | "compact" | "openSideChat" | "openFullHistory" };
 
 /**
  * A `!` command on its way into the transcript: running, or finished during a run, whose
@@ -196,6 +196,8 @@ export interface UseAgentSessionOptions {
   onSessionEnded?: (sessionId: string) => void;
   /** A top-level tool call finished; the files it touched may have changed. */
   onToolEnd?: (toolName: string) => void;
+  /** `/title` adopted a generated name: the sidebar row and the page's session show it. */
+  onSessionRenamed?: (sessionId: string, title: string) => void;
   onAttentionNeeded?: (request: BlockingExtensionUiRequest) => void;
   onSessionCreated?: (session: SessionInfo, sourceDraftKey: string) => void;
   /** A fork to open. `session` is its row when it may belong to another project (a fork into another folder). */
@@ -322,7 +324,7 @@ type SessionLoad =
 
 export function useAgentSession(opts: UseAgentSessionOptions) {
   const {
-    session, newSessionCwd, newSessionDraftKey, onAgentEnd, onSessionEnded, onToolEnd, onAttentionNeeded, onSessionCreated, onSessionForked, onSideSession,
+    session, newSessionCwd, newSessionDraftKey, onAgentEnd, onSessionEnded, onToolEnd, onAttentionNeeded, onSessionCreated, onSessionForked, onSideSession, onSessionRenamed,
     modelsRefreshKey, onBranchDataChange, onSystemPromptChange, onSystemToolsChange, onSystemInfoLoaderChange, onSessionStatsPanelOpen,
     onOpenSettings, onPromptSent, onStreamOutput,
   } = opts;
@@ -2332,6 +2334,40 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           return completed;
         }
 
+        // The chat bar's Full history button, as a command (TARGET-LAYOUT.md
+        // phase 3): an export opened in a new tab. A session with no file yet
+        // has nothing to export, so it says so instead of opening a 404.
+        case "history": {
+          const target = opts.session;
+          if (!target) return complete({ handled: true, error: translate("chat.commandHistoryUnsaved") });
+          if (target.transient) return complete({ handled: true, error: translate("chat.commandHistoryUnsaved") });
+          window.open(
+            `/api/sessions/${encodeURIComponent(target.id)}/export?inline=1`,
+            "_blank",
+            "noopener,noreferrer",
+          );
+          return complete({ handled: true, action: "openFullHistory" });
+        }
+
+        // The chat bar's Generate title button, as a command: the naming
+        // request the page used to hold in a button's spinner. Its outcome is a
+        // notice now, and the page adopts the title through onSessionRenamed.
+        case "title": {
+          if (!sid) return complete({ handled: true, error: translate("chat.commandTitleNoSession") });
+          const target = opts.session;
+          if (!target || target.transient) return complete({ handled: true, error: translate("chat.commandTitleUnsaved") });
+          if ((sessionStats?.userMessages ?? 0) <= 0 && target.messageCount <= 0) {
+            return complete({ handled: true, error: translate("title.noMessages") });
+          }
+          const response = await fetch(`/api/sessions/${encodeURIComponent(sid)}/auto-name`, { method: "POST" });
+          const body = (await response.json().catch(() => ({}))) as { title?: string; error?: string };
+          if (!response.ok || !body.title) {
+            return complete({ handled: true, error: body.error || translate("title.failed") });
+          }
+          onSessionRenamed?.(sid, body.title.trim());
+          return complete({ handled: true, message: translate("title.updated") });
+        }
+
         case "side": {
           const error = await startSideChat(args || null);
           return complete(error ? { handled: true, error } : { handled: true, action: "openSideChat" });
@@ -2343,7 +2379,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     } catch (e) {
       return complete({ handled: true, error: e instanceof Error ? e.message : String(e) });
     }
-  }, [activeLeafId, addNotice, ensureNewSession, handleCompact, isCompacting, loadModels, loadSession, loadSlashCommands, loadTools, promoteNewSession, onOpenSettings, onSessionForked, onSessionStatsPanelOpen, opts.chatInputRef, sessionStats, slashCommandsForMcp, startSideChat, translate]);
+  }, [activeLeafId, addNotice, ensureNewSession, handleCompact, isCompacting, loadModels, loadSession, loadSlashCommands, loadTools, promoteNewSession, onOpenSettings, onSessionForked, onSessionRenamed, onSessionStatsPanelOpen, opts.chatInputRef, opts.session, sessionStats, slashCommandsForMcp, startSideChat, translate]);
 
   // Let AgentSession.prompt decide atomically whether to queue against the
   // current run or start a new turn if it settled while the request was in

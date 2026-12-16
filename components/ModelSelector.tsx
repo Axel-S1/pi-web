@@ -204,7 +204,7 @@ export function ModelSelector({
         background: locked ? "var(--bg-panel)" : "var(--bg)",
         color: locked ? "var(--text-dim)" : "var(--text)",
         cursor: locked ? "default" : "pointer",
-        fontSize: 12,
+        fontSize: "calc(12px * var(--ui-scale))",
         textAlign: "left",
       }
     : {
@@ -223,7 +223,7 @@ export function ModelSelector({
         background: open ? "var(--bg-hover)" : "none",
         color: "var(--text-muted)",
         cursor: locked ? "not-allowed" : "pointer",
-        fontSize: 12,
+        fontSize: "calc(12px * var(--ui-scale))",
         opacity: locked ? 0.5 : 1,
       };
 
@@ -351,7 +351,7 @@ export function ModelSelector({
             }}
           >
             {onShowAll && (
-              <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "6px 8px 0", fontSize: 11 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "6px 8px 0", fontSize: "calc(11px * var(--ui-scale))" }}>
                 {[false, true].map((all) => (
                   <button
                     key={String(all)}
@@ -366,13 +366,13 @@ export function ModelSelector({
                       background: showAll === all ? "var(--bg-hover)" : "none",
                       color: showAll === all ? "var(--text)" : "var(--text-muted)",
                       cursor: "pointer",
-                      fontSize: 11,
+                      fontSize: "calc(11px * var(--ui-scale))",
                     }}
                   >
                     {t(all ? "chat.modelScopeAll" : "chat.modelScopeScoped")}
                   </button>
                 ))}
-                {!isMobile && <span style={{ marginLeft: "auto", color: "var(--text-dim)", fontFamily: "var(--font-mono)", fontSize: 10 }}>Tab</span>}
+                {!isMobile && <span style={{ marginLeft: "auto", color: "var(--text-dim)", fontFamily: "var(--font-mono)", fontSize: "calc(10px * var(--ui-scale))" }}>Tab</span>}
               </div>
             )}
             {showFilter && (
@@ -404,7 +404,7 @@ export function ModelSelector({
                     background: "var(--bg)",
                     color: "var(--text)",
                     fontFamily: "var(--font-mono)",
-                    fontSize: 11,
+                    fontSize: "calc(11px * var(--ui-scale))",
                   }}
                 />
               </div>
@@ -420,7 +420,7 @@ export function ModelSelector({
                 </SelectorRow>
               )}
               {modelsByProvider.length === 0 ? (
-                <div style={{ padding: "8px 12px", color: "var(--text-dim)", fontSize: 12, whiteSpace: "nowrap" }}>
+                <div style={{ padding: "8px 12px", color: "var(--text-dim)", fontSize: "calc(12px * var(--ui-scale))", whiteSpace: "nowrap" }}>
                   {!listed ? t("agents.modelsLoading") : filter.trim() ? t("chat.noMatchingModels") : t("chat.noAvailableModels")}
                 </div>
               ) : modelsByProvider.map((group, index) => (
@@ -428,7 +428,7 @@ export function ModelSelector({
                   {modelsByProvider.length > 1 && (
                     <div
                       title={group.providerName === group.provider ? undefined : group.provider}
-                      style={{ padding: "6px 12px 4px", borderTop: index > 0 || onClear ? "1px solid var(--border)" : "none", color: "var(--text-dim)", fontSize: 10, fontWeight: 600, letterSpacing: 0, textTransform: group.providerName === group.provider ? "uppercase" : "none" }}
+                      style={{ padding: "6px 12px 4px", borderTop: index > 0 || onClear ? "1px solid var(--border)" : "none", color: "var(--text-dim)", fontSize: "calc(10px * var(--ui-scale))", fontWeight: 600, letterSpacing: 0, textTransform: group.providerName === group.provider ? "uppercase" : "none" }}
                     >
                       {group.providerName}
                     </div>

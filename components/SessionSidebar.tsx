@@ -136,6 +136,7 @@ import {
   CheckIcon,
   ChevronIcon,
   ClockIcon,
+  AgentsIcon,
   DotIcon,
   DotOutlineIcon,
   EyeIcon,
@@ -155,6 +156,7 @@ import {
   RestoreIcon,
   SearchIcon,
   TerminalIcon,
+  ToolIcon,
   TrashIcon,
   UploadIcon,
 } from "./SidebarIcons";
@@ -286,6 +288,22 @@ interface Props {
   hiddenFinishedSessionIds?: Set<string>;
   onRunningSessionIdsChange?: (ids: Set<string>) => void;
   onSessionsChange?: (sessions: SessionInfo[]) => void;
+  /**
+   * The two views the chat bar used to hold (TARGET-LAYOUT.md phase 3). The
+   * Tools and Agents pages render what the bar's System/Tools/Agents cells
+   * showed; the page keeps owning that data (the toolbar feed) and hands the
+   * rendering in, so the sidebar needs no agent or tool subscription of its own.
+   */
+  /**
+   * The nav's Tools and Agents entries (TARGET-LAYOUT.md phase 3) open a card
+   * beside the sidebar, not a page inside it: the sessions stay reachable
+   * while one is open. The page renders it; this reports which was chosen.
+   */
+  onOpenNavCard?: (card: "tools" | "agents") => void;
+  /** Which nav card is open, for the entry's pressed state. */
+  activeNavCard?: "tools" | "agents" | null;
+  /** Running subagents of the open session: the Agents entry's own badge, as its bar cell had one. */
+  agentsRunningCount?: number;
 }
 
 /**
@@ -536,7 +554,7 @@ function buttonAnchor(element: HTMLElement, align: "start" | "end"): SidebarMenu
 
 export { sameIdsOr };
 
-export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSideChat, onNewSession, controlRef, onNewSessionContextChange, initialSessionId, initialSessionLinked, skipInitialProjectSelection, onInitialRestoreDone, refreshKey, onSessionDeleted, selectedCwd: selectedCwdProp, onCwdChange, onOpenFile, onFileEntryMoved, onFileEntryDeleted, onOpenTerminal, explorerRefreshKey, onExplorerRefresh, onAtMention, onAtMentions, onInsertSessionReference, onBackgroundTaskDone, hiddenFinishedSessionIds, onRunningSessionIdsChange, onSessionsChange }: Props) {
+export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSideChat, onNewSession, controlRef, onNewSessionContextChange, initialSessionId, initialSessionLinked, skipInitialProjectSelection, onInitialRestoreDone, refreshKey, onSessionDeleted, selectedCwd: selectedCwdProp, onCwdChange, onOpenFile, onFileEntryMoved, onFileEntryDeleted, onOpenTerminal, explorerRefreshKey, onExplorerRefresh, onAtMention, onAtMentions, onInsertSessionReference, onBackgroundTaskDone, hiddenFinishedSessionIds, onRunningSessionIdsChange, onSessionsChange, onOpenNavCard, activeNavCard = null, agentsRunningCount = 0 }: Props) {
   const { t } = useI18n();
   const isMobile = useIsMobile();
   // The session list's touch layout (tall rows, ⋯ always shown) follows a
@@ -1565,11 +1583,12 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
   // With the files below the sessions there are no tabs: whatever would pick
   // one (the archive view, the search's fallback) leaves the saved tab as it
   // is, for the tabs layout and phones.
+  // The tab cells exist only in the tabs layout, but a nav page is chosen in
+  // either: the guard is the caller's, not this function's.
   const switchTab = useCallback((tab: SidebarTab) => {
-    if (stacked) return;
     setSidebarTab(tab);
     saveSidebarTab(tab);
-  }, [stacked]);
+  }, []);
 
   // Every fold and unfold goes through here (the toggle, revealFiles, the
   // file search, changes and upload keys, a file manager error), and moves;
@@ -1661,6 +1680,8 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
   const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home" && event.key !== "End") return;
     event.preventDefault();
+    // Only the two tab cells are in this tablist; the nav's Tools and Agents
+    // entries are separate buttons, reached by Tab like any other control.
     const next: SidebarTab = event.key === "Home" ? "sessions"
       : event.key === "End" ? "files"
       : sidebarTab === "sessions" ? "files" : "sessions";
@@ -2819,6 +2840,39 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
             <span className="sidebar-new-label">{t("sidebar.newSessionCta")}</span>
           </button>
         </div>
+        {/* The chat bar's Tools and Agents cells, as this sidebar's own pages
+            (TARGET-LAYOUT.md phase 3). A nav list, not two more tabs: rows keep
+            their labels at the sidebar's 180px minimum, where four equal cells
+            could not. Each is a page over the tab panel, so the tabs' row stays
+            and the nav entry marks itself `aria-current`. */}
+        {/* Both layouts: the files-below-sessions default has no tab row, so
+            these entries are the way to Tools and Agents. Each opens a card
+            beside the sidebar, so the list behind it stays usable. */}
+        <div className="sidebar-nav" aria-label={t("sidebar.navLabel")}>
+          <button
+            type="button"
+            className={`sidebar-nav-item${activeNavCard === "tools" ? " is-current" : ""}`}
+            aria-pressed={activeNavCard === "tools"}
+            onClick={() => onOpenNavCard?.("tools")}
+            disabled={!onOpenNavCard}
+          >
+            <ToolIcon size={13} className="sidebar-nav-icon" />
+            <span className="sidebar-nav-label">{t("sidebar.tabTools")}</span>
+          </button>
+          <button
+            type="button"
+            className={`sidebar-nav-item${activeNavCard === "agents" ? " is-current" : ""}`}
+            aria-pressed={activeNavCard === "agents"}
+            onClick={() => onOpenNavCard?.("agents")}
+            disabled={!onOpenNavCard}
+          >
+            <AgentsIcon size={13} className="sidebar-nav-icon" />
+            <span className="sidebar-nav-label">{t("sidebar.tabAgents")}</span>
+            {agentsRunningCount > 0 && (
+              <span className="sidebar-nav-badge" aria-hidden="true">{agentsRunningCount}</span>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Sessions: every project's sessions, or the archive. A tab's panel,
@@ -2879,8 +2933,6 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
                 onRevealHandled={handleRevealHandled}
               />
             </div>
-            {/* Mounted while open and on its way out, inert then, so nothing
-                in it is clicked twice; the tree is back under it at once. */}
             {archiveMotion.archiveMounted && (
               <div
                 className={`sidebar-sessions-view sidebar-archive-view${archiveMotion.archiveClass ? ` ${archiveMotion.archiveClass}` : ""}`}

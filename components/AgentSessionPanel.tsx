@@ -115,7 +115,7 @@ function UsageLine({ usage, style }: { usage: SessionUsageSummary; style?: React
   return (
     <span
       title={usageTooltip(usage, t, locale)}
-      style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, color: "var(--text-dim)", fontSize: 11, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", ...style }}
+      style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, color: "var(--text-dim)", fontSize: "calc(11px * var(--ui-scale))", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", ...style }}
     >
       {usage.totalActiveMs > 0 && (
         <span style={{ display: "flex", alignItems: "center", gap: 3 }}>
@@ -338,10 +338,10 @@ function AgentRow({
           <AgentKindIcon kind={main ? "main" : side ? "side" : "subagent"} size={17} />
         </span>
         <span style={{ minWidth: 0 }}>
-          <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12, fontWeight: selected ? 600 : 500 }} title={primary}>
+          <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: "calc(12px * var(--ui-scale))", fontWeight: selected ? 600 : 500 }} title={primary}>
             {primary}
           </span>
-          <span style={{ display: "flex", alignItems: "baseline", gap: 4, marginTop: 2, minWidth: 0, whiteSpace: "nowrap", color: "var(--text-dim)", fontSize: 11 }} title={secondaryTitle}>
+          <span style={{ display: "flex", alignItems: "baseline", gap: 4, marginTop: 2, minWidth: 0, whiteSpace: "nowrap", color: "var(--text-dim)", fontSize: "calc(11px * var(--ui-scale))" }} title={secondaryTitle}>
             <span style={{ overflow: "hidden", textOverflow: "ellipsis", flexShrink: modelId && !main ? 0 : 1, maxWidth: modelId && !main ? "40%" : undefined }}>{secondary}</span>
             {!main && modelId && <>
               <span aria-hidden="true">·</span>
@@ -351,7 +351,7 @@ function AgentRow({
           </span>
           {hasUsage(usage) && <UsageLine usage={usage} style={{ marginTop: 3 }} />}
         </span>
-        <span style={{ display: "flex", alignItems: "center", gap: 6, color: (main || side) && !running ? "var(--text-dim)" : statusColor(status), fontSize: 11, whiteSpace: "nowrap" }}>
+        <span style={{ display: "flex", alignItems: "center", gap: 6, color: (main || side) && !running ? "var(--text-dim)" : statusColor(status), fontSize: "calc(11px * var(--ui-scale))", whiteSpace: "nowrap" }}>
           {(main || side) && !running ? (
             selected ? t("agentSwitcher.current") : null
           ) : (
@@ -525,9 +525,9 @@ export function AgentSessionPanel({ rootSession, subagents, selectedSessionId, r
     >
       <div>
         <div style={{ minHeight: 44, display: "flex", alignItems: "center", gap: 8, padding: "7px 12px", borderBottom: "1px solid var(--border)" }}>
-          <strong style={{ fontSize: 12, fontWeight: 600 }}>{t("agentSwitcher.title")}</strong>
+          <strong style={{ fontSize: "calc(12px * var(--ui-scale))", fontWeight: 600 }}>{t("agentSwitcher.title")}</strong>
           {subagents.length > 0 && (
-            <span style={{ color: "var(--text-dim)", fontSize: 11 }}>
+            <span style={{ color: "var(--text-dim)", fontSize: "calc(11px * var(--ui-scale))" }}>
               {subagents.length === 1
                 ? t("agentSwitcher.countOne", { count: subagents.length })
                 : t("agentSwitcher.count", { count: subagents.length })}
@@ -536,12 +536,12 @@ export function AgentSessionPanel({ rootSession, subagents, selectedSessionId, r
           <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
             {familyUsage && (
               <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, overflow: "hidden" }}>
-                <span style={{ color: "var(--text-dim)", fontSize: 11, whiteSpace: "nowrap" }} title={t("agentSwitcher.totalUsageHint")}>{t("agentSwitcher.totalUsage")}</span>
+                <span style={{ color: "var(--text-dim)", fontSize: "calc(11px * var(--ui-scale))", whiteSpace: "nowrap" }} title={t("agentSwitcher.totalUsageHint")}>{t("agentSwitcher.totalUsage")}</span>
                 <UsageLine usage={familyUsage} />
               </span>
             )}
             {runningCount > 0 && (
-              <span style={{ color: "var(--accent)", fontSize: 11, whiteSpace: "nowrap" }}>
+              <span style={{ color: "var(--accent)", fontSize: "calc(11px * var(--ui-scale))", whiteSpace: "nowrap" }}>
                 {t("agentSwitcher.runningCount", { count: runningCount })}
               </span>
             )}
@@ -558,7 +558,7 @@ export function AgentSessionPanel({ rootSession, subagents, selectedSessionId, r
               style={{
                 width: "100%", height: 32, padding: "0 10px",
                 border: "1px solid var(--border)", borderRadius: 6,
-                background: "var(--bg)", color: "var(--text)", fontSize: 12, outline: "none",
+                background: "var(--bg)", color: "var(--text)", fontSize: "calc(12px * var(--ui-scale))", outline: "none",
               }}
             />
           </div>
@@ -575,7 +575,7 @@ export function AgentSessionPanel({ rootSession, subagents, selectedSessionId, r
             newSideChatPending={newSideChatPending}
           />
           {(newSideChatError || deleteError) && (
-            <div role="alert" style={{ padding: "6px 12px", borderBottom: "1px solid var(--border)", color: "var(--danger)", fontSize: 12, overflowWrap: "anywhere" }}>
+            <div role="alert" style={{ padding: "6px 12px", borderBottom: "1px solid var(--border)", color: "var(--danger)", fontSize: "calc(12px * var(--ui-scale))", overflowWrap: "anywhere" }}>
               {newSideChatError ?? deleteError}
             </div>
           )}
@@ -605,7 +605,7 @@ export function AgentSessionPanel({ rootSession, subagents, selectedSessionId, r
             />
           ))}
           {subagents.length > 0 && visibleSubagents.length === 0 && (
-            <div style={{ padding: "22px 12px", color: "var(--text-dim)", fontSize: 12, textAlign: "center" }}>
+            <div style={{ padding: "22px 12px", color: "var(--text-dim)", fontSize: "calc(12px * var(--ui-scale))", textAlign: "center" }}>
               {t("agentSwitcher.noMatches")}
             </div>
           )}

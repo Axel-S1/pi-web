@@ -33,7 +33,7 @@ export function TurnWrittenFiles({ files, onOpenFile }: {
               alignItems: "center",
               gap: 4,
               padding: "2px 8px",
-              fontSize: 12,
+              fontSize: "calc(12px * var(--ui-scale))",
               fontFamily: "var(--font-mono)",
               color: "var(--text)",
               background: "var(--bg-subtle)",

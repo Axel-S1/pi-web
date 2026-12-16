@@ -157,7 +157,7 @@ function SafeMarkdownBody({ children, className, maxHeight, ...props }: React.Co
           background: "var(--bg-panel)",
           color: "var(--text-muted)",
           cursor: "pointer",
-          fontSize: 12,
+          fontSize: "calc(12px * var(--ui-scale))",
           textAlign: "left",
         }}
       >
@@ -166,7 +166,7 @@ function SafeMarkdownBody({ children, className, maxHeight, ...props }: React.Co
     );
   }
   return (
-    <div className={className} style={{ maxHeight: maxHeight ?? 420, overflow: "auto", fontSize: "calc(12px + var(--chat-font-size-offset, 0px))", lineHeight: 1.5 }}>
+    <div className={className} style={{ maxHeight: maxHeight ?? 420, overflow: "auto", fontSize: "calc(12px * var(--ui-scale) + var(--chat-font-size-offset, 0px))", lineHeight: 1.5 }}>
       <pre
         style={{
           margin: 0,
@@ -294,7 +294,7 @@ const MESSAGE_ACTION_STYLE: React.CSSProperties = {
   borderRadius: 5,
   color: "var(--text-dim)",
   cursor: "pointer",
-  fontSize: 11, fontWeight: 400,
+  fontSize: "calc(11px * var(--ui-scale))", fontWeight: 400,
   whiteSpace: "nowrap",
 };
 
@@ -506,7 +506,7 @@ function UserMessageView({ message, cwd, onOpenFile, entryId, onFork, forkEntryI
             boxShadow: isEditing ? "0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent)" : undefined,
             borderRadius: 12,
             padding: "8px 12px",
-            fontSize: "calc(14px + var(--chat-font-size-offset, 0px))",
+            fontSize: "calc(14px * var(--ui-scale) + var(--chat-font-size-offset, 0px))",
             lineHeight: 1.6,
             color: "var(--text)",
             wordBreak: "break-word",
@@ -557,7 +557,7 @@ function UserMessageView({ message, cwd, onOpenFile, entryId, onFork, forkEntryI
                     borderRadius: 5,
                     color: "var(--text-dim)",
                     cursor: "pointer",
-                    fontSize: 11, fontWeight: 400,
+                    fontSize: "calc(11px * var(--ui-scale))", fontWeight: 400,
                     whiteSpace: "nowrap",
                   }}
                   onMouseEnter={(e) => { e.currentTarget.style.color = "var(--accent)"; }}
@@ -583,7 +583,7 @@ function UserMessageView({ message, cwd, onOpenFile, entryId, onFork, forkEntryI
                     borderRadius: 5,
                     color: "var(--accent)",
                     cursor: "pointer",
-                    fontSize: 11, fontWeight: 500,
+                    fontSize: "calc(11px * var(--ui-scale))", fontWeight: 500,
                     whiteSpace: "nowrap",
                   }}
                 >
@@ -605,7 +605,7 @@ function UserMessageView({ message, cwd, onOpenFile, entryId, onFork, forkEntryI
                     borderRadius: 5,
                     color: forking ? "var(--accent)" : "var(--text-dim)",
                     cursor: forking ? "not-allowed" : "pointer",
-                    fontSize: 11, fontWeight: 400,
+                    fontSize: "calc(11px * var(--ui-scale))", fontWeight: 400,
                     whiteSpace: "nowrap",
                   }}
                   onMouseEnter={(e) => { if (!forking) e.currentTarget.style.color = "var(--accent)"; }}
@@ -622,7 +622,7 @@ function UserMessageView({ message, cwd, onOpenFile, entryId, onFork, forkEntryI
               )}
             </div>
           )}
-          {time && <span style={{ fontSize: 10, color: "var(--text-dim)" }}>{time}</span>}
+          {time && <span style={{ fontSize: "calc(10px * var(--ui-scale))", color: "var(--text-dim)" }}>{time}</span>}
         </div>
       )}
     </div>
@@ -637,11 +637,11 @@ export function AssistantMessageHeader({ modelName, estimatedTokens = 0, tps = n
   const { t } = useI18n();
   const bg = tps !== null ? (tps >= 50 ? "#53b3cb" : tps >= 30 ? "#9bc53d" : tps >= 15 ? "#f9c22e" : "#e01a4f") : undefined;
   return (
-    <div style={{ fontSize: 11, lineHeight: 1.5, minHeight: "calc(1.5em + 2px)", color: "var(--text-dim)", marginBottom: 4, display: "flex", alignItems: "center", gap: 6, fontVariantNumeric: "tabular-nums" }}>
+    <div style={{ fontSize: "calc(11px * var(--ui-scale))", lineHeight: 1.5, minHeight: "calc(1.5em + 2px)", color: "var(--text-dim)", marginBottom: 4, display: "flex", alignItems: "center", gap: 6, fontVariantNumeric: "tabular-nums" }}>
       {modelName && <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{modelName}</span>}
       {estimatedTokens > 0 && (
         <span style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0, whiteSpace: "nowrap", color: "var(--text)" }} title={t("i18n.estimatedTokens")}>
-          <span style={{ display: "flex", alignItems: "center", gap: 2, fontSize: 11, fontWeight: 400 }}>
+          <span style={{ display: "flex", alignItems: "center", gap: 2, fontSize: "calc(11px * var(--ui-scale))", fontWeight: 400 }}>
             <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="5" y1="1.5" x2="5" y2="8.5" /><polyline points="2 6 5 8.5 8 6" />
             </svg>
@@ -649,7 +649,7 @@ export function AssistantMessageHeader({ modelName, estimatedTokens = 0, tps = n
           </span>
           {tps !== null && (
             // Room for `99.9 t/s` plus a pixel of glyph rounding; a faster rate widens it.
-            <span style={{ marginLeft: 6, padding: "1px 6px", minWidth: "calc(8ch + 1px)", boxSizing: "content-box", textAlign: "center", borderRadius: 4, background: bg, color: "#fff", fontSize: 11, fontWeight: 400 }}>
+            <span style={{ marginLeft: 6, padding: "1px 6px", minWidth: "calc(8ch + 1px)", boxSizing: "content-box", textAlign: "center", borderRadius: 4, background: bg, color: "#fff", fontSize: "calc(11px * var(--ui-scale))", fontWeight: 400 }}>
               {tps.toFixed(1)} t/s
             </span>
           )}
@@ -866,7 +866,7 @@ function AssistantMessageView({
             borderRadius: 6,
             background: "rgba(234,179,8,0.07)",
             color: "var(--warning)",
-            fontSize: 12,
+            fontSize: "calc(12px * var(--ui-scale))",
             lineHeight: 1.5,
           }}
         >
@@ -885,7 +885,7 @@ function AssistantMessageView({
             background: "rgba(239,68,68,0.07)",
             color: "var(--danger)",
             fontFamily: "var(--font-mono)",
-            fontSize: 12,
+            fontSize: "calc(12px * var(--ui-scale))",
             lineHeight: 1.5,
             whiteSpace: "pre-wrap",
             overflowWrap: "anywhere",
@@ -906,7 +906,7 @@ function AssistantMessageView({
             background: "rgba(234,179,8,0.07)",
             color: "var(--warning)",
             fontFamily: "var(--font-mono)",
-            fontSize: 12,
+            fontSize: "calc(12px * var(--ui-scale))",
             lineHeight: 1.5,
             whiteSpace: "pre-wrap",
             overflowWrap: "anywhere",
@@ -949,7 +949,7 @@ function AssistantMessageView({
         {stats.length > 0 && !isStreaming && (
           // One item per count: a single space at 11px ran them together. The
           // spaces stay in the text for copying; the flex gap draws the room.
-          <div style={{ display: "flex", flexWrap: "wrap", columnGap: 7, fontSize: 11, color: "var(--text-dim)", fontVariantNumeric: "tabular-nums" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", columnGap: 7, fontSize: "calc(11px * var(--ui-scale))", color: "var(--text-dim)", fontVariantNumeric: "tabular-nums" }}>
             {stats.map((part, index) => (
               <Fragment key={index}>{index > 0 && " "}<UsagePart part={part} /></Fragment>
             ))}
@@ -959,7 +959,7 @@ function AssistantMessageView({
           <MessageCopyButton text={stripAnsi(textContent)} visible={hovered} />
         )}
         {time && !isStreaming && (
-          <span style={{ fontSize: 10, color: "var(--text-dim)", marginLeft: "auto", whiteSpace: "nowrap" }}>{time}</span>
+          <span style={{ fontSize: "calc(10px * var(--ui-scale))", color: "var(--text-dim)", marginLeft: "auto", whiteSpace: "nowrap" }}>{time}</span>
         )}
       </div>
     </div>
@@ -990,10 +990,10 @@ function TextBlock({ block, isStreaming, cwd, onOpenFile }: { block: TextContent
   if (!isStreaming && containsOnlyMarkupToolCall(block.text)) {
     return (
       <details style={{ margin: "2px 0" }}>
-        <summary style={{ cursor: "pointer", fontSize: 11, color: "var(--text-dim)", fontStyle: "italic", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        <summary style={{ cursor: "pointer", fontSize: "calc(11px * var(--ui-scale))", color: "var(--text-dim)", fontStyle: "italic", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           Tool call written as text (nothing ran) — click to inspect
         </summary>
-        <div style={{ marginTop: 6, fontFamily: "var(--font-mono)", fontSize: 12, lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere", color: "var(--text-dim)", maxHeight: 320, overflowY: "auto" }}>
+        <div style={{ marginTop: 6, fontFamily: "var(--font-mono)", fontSize: "calc(12px * var(--ui-scale))", lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere", color: "var(--text-dim)", maxHeight: 320, overflowY: "auto" }}>
           {stripAnsi(block.text)}
         </div>
       </details>
@@ -1089,7 +1089,7 @@ export function ThinkingBlock({ block, duration, sessionId, entryId, blockIndex 
       padding: "6px 10px",
       background: "var(--bg)",
       fontFamily: "var(--font-mono)",
-      fontSize: "calc(11px + var(--chat-font-size-offset, 0px))",
+      fontSize: "calc(11px * var(--ui-scale) + var(--chat-font-size-offset, 0px))",
       lineHeight: 1.5,
     }}>
       <button
@@ -1179,7 +1179,7 @@ function ToolClockTime({ clock }: { clock: ToolClock }) {
   }, [running]);
   const ms = toolClockMs(clock, now);
   if (ms < TOOL_DURATION_MIN_MS) return null;
-  return <span style={{ fontSize: 11, color: "var(--text-dim)", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>{formatToolDuration(ms)}</span>;
+  return <span style={{ fontSize: "calc(11px * var(--ui-scale))", color: "var(--text-dim)", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>{formatToolDuration(ms)}</span>;
 }
 
 // `resultFooter` is drawn under the result, so only while the card is expanded:
@@ -1274,7 +1274,7 @@ function ToolCallBlock({ block, result, notRun, duration, clock, onOpenSubagent,
       style={{
         borderRadius: 7,
         overflow: "hidden",
-        fontSize: 12,
+        fontSize: "calc(12px * var(--ui-scale))",
         border: isError ? "1px solid rgba(248,113,113,0.45)" : pending ? "1px solid var(--border)" : "1px solid rgba(34,197,94,0.25)",
         background: isError ? "rgba(248,113,113,0.05)" : pending ? "var(--bg-subtle)" : "rgba(34,197,94,0.04)",
       }}
@@ -1294,13 +1294,13 @@ function ToolCallBlock({ block, result, notRun, duration, clock, onOpenSubagent,
             border: "none",
             color: "var(--text-muted)",
             cursor: "pointer",
-            fontSize: 12,
+            fontSize: "calc(12px * var(--ui-scale))",
             textAlign: "left",
           }}
         >
           <span
             title={mcpLabel ? block.toolName : undefined}
-            style={{ color: isError ? "var(--danger)" : pending ? "var(--text-muted)" : "var(--success)", fontFamily: "var(--font-mono)", fontWeight: 600, fontSize: 11, flexShrink: 0 }}
+            style={{ color: isError ? "var(--danger)" : pending ? "var(--text-muted)" : "var(--success)", fontFamily: "var(--font-mono)", fontWeight: 600, fontSize: "calc(11px * var(--ui-scale))", flexShrink: 0 }}
           >
             {mcpLabel ? (
               <>
@@ -1309,18 +1309,18 @@ function ToolCallBlock({ block, result, notRun, duration, clock, onOpenSubagent,
               </>
             ) : block.toolName}
           </span>
-          <span dir="auto" style={{ color: "var(--text-dim)", fontFamily: "var(--font-mono)", fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, minWidth: 0 }}>
+          <span dir="auto" style={{ color: "var(--text-dim)", fontFamily: "var(--font-mono)", fontSize: "calc(11px * var(--ui-scale))", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, minWidth: 0 }}>
             {isStreamingInput
               ? t("chat.generatingToolInput")
               : (patchLabel ?? (codemode ? codemodeScriptPreview(codemode.code) : toolInputPreview(block.input, resultPatchPath, block.toolName)))}
           </span>
           {codemodeCallCount > 0 && (
-            <span style={{ fontSize: 11, color: "var(--text-dim)", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
+            <span style={{ fontSize: "calc(11px * var(--ui-scale))", color: "var(--text-dim)", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
               {codemodeCallCount === 1 ? t("codemode.callCountOne") : t("codemode.callCount", { count: codemodeCallCount })}
             </span>
           )}
           {duration !== undefined ? (
-            <span style={{ fontSize: 11, color: "var(--text-dim)", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>{formatToolDuration(duration)}</span>
+            <span style={{ fontSize: "calc(11px * var(--ui-scale))", color: "var(--text-dim)", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>{formatToolDuration(duration)}</span>
           ) : clock && (
             // Keyed by the start: a reconnect's replayed start gives a new one, and a stale tick would count from it.
             <ToolClockTime key={"startedAt" in clock ? clock.startedAt : "ended"} clock={clock} />
@@ -1376,7 +1376,7 @@ function ToolCallBlock({ block, result, notRun, duration, clock, onOpenSubagent,
               margin: 0,
               padding: "8px 10px",
               color: "var(--text-muted)",
-              fontSize: "calc(12px + var(--chat-font-size-offset, 0px))",
+              fontSize: "calc(12px * var(--ui-scale) + var(--chat-font-size-offset, 0px))",
               lineHeight: 1.5,
               overflow: "auto",
               background: "var(--bg-subtle)",
@@ -1405,7 +1405,7 @@ function ToolCallBlock({ block, result, notRun, duration, clock, onOpenSubagent,
           style={{
             padding: "6px 10px",
             color: TRANSCRIPT_NOTICE_WARNING_COLOR,
-            fontSize: "calc(12px + var(--chat-font-size-offset, 0px))",
+            fontSize: "calc(12px * var(--ui-scale) + var(--chat-font-size-offset, 0px))",
             lineHeight: 1.5,
             background: "var(--bg)",
             borderTop: "1px solid rgba(34,197,94,0.15)",
@@ -1510,7 +1510,7 @@ export function PatchDiffFiles({ files, layout }: { files: SplitDiffFile[]; layo
             borderTop: fileIndex === 0 ? "none" : "1px solid var(--border)",
             fontFamily: "var(--font-mono)",
             fontWeight: "var(--font-mono-weight)",
-            fontSize: "calc(12px + var(--chat-font-size-offset, 0px))",
+            fontSize: "calc(12px * var(--ui-scale) + var(--chat-font-size-offset, 0px))",
             lineHeight: 1.55,
           }}
         >
@@ -1709,7 +1709,7 @@ function PatchTextView({ text }: { text: string }) {
   const lines = text.split(/\r?\n/);
 
   return (
-    <div style={{ maxHeight: 520, overflowY: "auto", overflowX: "hidden", fontFamily: "var(--font-mono)", fontWeight: "var(--font-mono-weight)", fontSize: "calc(12px + var(--chat-font-size-offset, 0px))", lineHeight: 1.55, minWidth: 0 }}>
+    <div style={{ maxHeight: 520, overflowY: "auto", overflowX: "hidden", fontFamily: "var(--font-mono)", fontWeight: "var(--font-mono-weight)", fontSize: "calc(12px * var(--ui-scale) + var(--chat-font-size-offset, 0px))", lineHeight: 1.55, minWidth: 0 }}>
       {lines.map((line, i) => {
         const kind =
           line.startsWith("@@") ? "hunk" :
@@ -1890,7 +1890,7 @@ function PairedResult({ text, isEmpty, isError, pending = false }: {
           margin: 0,
           padding: "8px 10px",
           color: isError ? "var(--danger)" : (isEmpty ? "var(--text-dim)" : "var(--text-muted)"),
-          fontSize: "calc(12px + var(--chat-font-size-offset, 0px))",
+          fontSize: "calc(12px * var(--ui-scale) + var(--chat-font-size-offset, 0px))",
           lineHeight: 1.5,
           overflow: "auto",
           maxHeight: 400,
@@ -1938,10 +1938,10 @@ function CompactionMessageView({ message }: { message: CustomMessage }) {
             color: "var(--text-muted)",
           }}
         >
-          <span style={{ fontFamily: "var(--font-mono)", fontSize: 11, fontWeight: 650 }}>
+          <span style={{ fontFamily: "var(--font-mono)", fontSize: "calc(11px * var(--ui-scale))", fontWeight: 650 }}>
             compaction
           </span>
-          {time && <span style={{ marginLeft: "auto", color: "var(--text-dim)", fontSize: 10 }}>{time}</span>}
+          {time && <span style={{ marginLeft: "auto", color: "var(--text-dim)", fontSize: "calc(10px * var(--ui-scale))" }}>{time}</span>}
         </div>
 
         <div style={{ padding: "11px 13px 12px" }}>
@@ -1968,16 +1968,16 @@ function CompactionMessageView({ message }: { message: CustomMessage }) {
               <polyline points="4 2.5 7.5 6 4 9.5" />
             </svg>
             <span style={{ minWidth: 0 }}>
-              <span style={{ display: "block", fontSize: "calc(15px + var(--chat-font-size-offset, 0px))", fontWeight: 700, lineHeight: 1.35 }}>
+              <span style={{ display: "block", fontSize: "calc(15px * var(--ui-scale) + var(--chat-font-size-offset, 0px))", fontWeight: 700, lineHeight: 1.35 }}>
                 {t("i18n.conversationCompacted")}
               </span>
               {typeof tokensBefore === "number" && Number.isFinite(tokensBefore) && (
-                <span style={{ display: "block", marginTop: 3, color: "var(--text-muted)", fontSize: "calc(13px + var(--chat-font-size-offset, 0px))", lineHeight: 1.5 }}>
+                <span style={{ display: "block", marginTop: 3, color: "var(--text-muted)", fontSize: "calc(13px * var(--ui-scale) + var(--chat-font-size-offset, 0px))", lineHeight: 1.5 }}>
                   {t("i18n.compactedFromTokens", { tokens: tokensBefore.toLocaleString() })}
                 </span>
               )}
               {costNotice && (
-                <span style={{ display: "block", marginTop: 2, color: TRANSCRIPT_NOTICE_WARNING_COLOR, fontSize: "calc(12px + var(--chat-font-size-offset, 0px))", lineHeight: 1.5 }}>
+                <span style={{ display: "block", marginTop: 2, color: TRANSCRIPT_NOTICE_WARNING_COLOR, fontSize: "calc(12px * var(--ui-scale) + var(--chat-font-size-offset, 0px))", lineHeight: 1.5 }}>
                   {transcriptNoticeText(t, costNotice)}
                 </span>
               )}
@@ -1999,7 +1999,7 @@ export function CompactionSummaryDetails({ summary }: { summary: string }) {
       {parsedSummary.body ? (
         <MarkdownBody className="markdown-compaction-message">{parsedSummary.body}</MarkdownBody>
       ) : (
-         <span style={{ color: "var(--text-dim)", fontSize: 12 }}>{t("i18n.noSummary")}</span>
+         <span style={{ color: "var(--text-dim)", fontSize: "calc(12px * var(--ui-scale))" }}>{t("i18n.noSummary")}</span>
       )}
       <CompactionFileMetadata readFiles={parsedSummary.readFiles} modifiedFiles={parsedSummary.modifiedFiles} />
     </div>
@@ -2079,7 +2079,7 @@ function CustomMessageView({ message, cwd, onOpenFile }: { message: CustomMessag
             borderBottom: contentExpanded ? "1px solid var(--border)" : "none",
             background: "var(--bg-panel)",
             color: "var(--text-muted)",
-            fontSize: 12,
+            fontSize: "calc(12px * var(--ui-scale))",
           }}
         >
           <button
@@ -2102,11 +2102,11 @@ function CustomMessageView({ message, cwd, onOpenFile }: { message: CustomMessag
               textAlign: "left",
             }}
           >
-            <span style={{ color: "var(--text-muted)", fontFamily: "var(--font-mono)", fontSize: 11, fontWeight: 650, flexShrink: 0 }}>
+            <span style={{ color: "var(--text-muted)", fontFamily: "var(--font-mono)", fontSize: "calc(11px * var(--ui-scale))", fontWeight: 650, flexShrink: 0 }}>
               {title}
             </span>
             {!contentExpanded && text && (
-              <span dir="auto" style={{ color: "var(--text-dim)", fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>
+              <span dir="auto" style={{ color: "var(--text-dim)", fontSize: "calc(11px * var(--ui-scale))", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>
                 {customMessagePreview(text)}
               </span>
             )}
@@ -2137,7 +2137,7 @@ function CustomMessageView({ message, cwd, onOpenFile }: { message: CustomMessag
                   })}
                 </div>
               )}
-              {text ? <MarkdownBody className="markdown-custom-message" keepTextLayout cwd={cwd} onOpenFile={onOpenFile}>{text}</MarkdownBody> : <span style={{ color: "var(--text-dim)", fontSize: 12 }}>{t("i18n.noMessage")}</span>}
+              {text ? <MarkdownBody className="markdown-custom-message" keepTextLayout cwd={cwd} onOpenFile={onOpenFile}>{text}</MarkdownBody> : <span style={{ color: "var(--text-dim)", fontSize: "calc(12px * var(--ui-scale))" }}>{t("i18n.noMessage")}</span>}
             </div>
 
             {hasDetails && detailsExpanded && (
@@ -2148,7 +2148,7 @@ function CustomMessageView({ message, cwd, onOpenFile }: { message: CustomMessag
                   borderTop: "1px solid var(--border)",
                   background: "var(--bg)",
                   color: "var(--text-muted)",
-                  fontSize: "calc(12px + var(--chat-font-size-offset, 0px))",
+                  fontSize: "calc(12px * var(--ui-scale) + var(--chat-font-size-offset, 0px))",
                   lineHeight: 1.5,
                   whiteSpace: "pre-wrap",
                   wordBreak: "break-word",
@@ -2179,7 +2179,7 @@ function CustomMessageView({ message, cwd, onOpenFile }: { message: CustomMessag
             {detailsExpanded ? t("i18n.hideDetails") : t("i18n.showDetails")}
           </button>
         )}
-        {time && <span style={{ fontSize: 10, color: "var(--text-dim)", marginLeft: "auto", whiteSpace: "nowrap" }}>{time}</span>}
+        {time && <span style={{ fontSize: "calc(10px * var(--ui-scale))", color: "var(--text-dim)", marginLeft: "auto", whiteSpace: "nowrap" }}>{time}</span>}
       </div>
     </div>
   );
@@ -2226,7 +2226,7 @@ function getWrittenFileText(block: ToolCallContent): string | null {
 const TOOL_FIELD_LABEL: CSSProperties = {
   padding: "4px 12px 4px 0",
   color: "var(--text-dim)",
-  fontSize: "calc(11px + var(--chat-font-size-offset, 0px))",
+  fontSize: "calc(11px * var(--ui-scale) + var(--chat-font-size-offset, 0px))",
   whiteSpace: "nowrap",
   verticalAlign: "top",
 };
@@ -2234,7 +2234,7 @@ const TOOL_FIELD_LABEL: CSSProperties = {
 const TOOL_FIELD_VALUE: CSSProperties = {
   padding: "4px 0",
   color: "var(--text-muted)",
-  fontSize: "calc(12px + var(--chat-font-size-offset, 0px))",
+  fontSize: "calc(12px * var(--ui-scale) + var(--chat-font-size-offset, 0px))",
   fontFamily: "var(--font-mono)",
   overflowWrap: "anywhere",
 };
@@ -2316,7 +2316,7 @@ const STAT_ICON_PATHS = {
 
 // Unseen but still text: font-size 0 stays in a copied selection, where a
 // zero-width overflow box drops it and sr-only's absolute box adds a line break.
-const HIDDEN_STAT_TEXT: CSSProperties = { fontSize: 0 };
+const HIDDEN_STAT_TEXT: CSSProperties = { fontSize: "calc(0px * var(--ui-scale))" };
 
 // ↑ and ↓ come from whatever font has them: Segoe UI or a CJK fallback on
 // Windows draws them small, heavy or off the baseline. The icons are drawn
@@ -2408,7 +2408,7 @@ function BashExecutionView({ message, sessionId }: { message: BashExecutionMessa
   // and offers the rest, or says why pi could not save it, as pi's
   // `bashTruncationNote()`. It sits inside the expanded card: loading the file
   // changes the text right above it.
-  const linkStyle: CSSProperties = { color: "var(--accent)", fontSize: 11, textDecoration: "underline" };
+  const linkStyle: CSSProperties = { color: "var(--accent)", fontSize: "calc(11px * var(--ui-scale))", textDecoration: "underline" };
   const truncationNote = fullError
     ?? (fullShown ? t("chat.fullOutputShown")
       : !fullOutputUrl && message.fullOutputError ? t("chat.fullOutputNotSaved", { error: message.fullOutputError })
@@ -2421,7 +2421,7 @@ function BashExecutionView({ message, sessionId }: { message: BashExecutionMessa
         alignItems: "baseline",
         gap: "2px 10px",
         padding: "5px 10px",
-        fontSize: 11,
+        fontSize: "calc(11px * var(--ui-scale))",
         color: "var(--text-dim)",
         borderTop: `1px solid ${isError ? "rgba(248,113,113,0.3)" : "rgba(34,197,94,0.15)"}`,
       }}

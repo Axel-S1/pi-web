@@ -413,7 +413,11 @@ export function AppShell() {
   }, []);
 
   // Single active panel — only one dropdown open at a time
-  const [activeTopPanel, setActiveTopPanel] = useState<"agents" | "branches" | "system" | "tools" | "session" | null>(null);
+  const [activeTopPanel, setActiveTopPanel] = useState<"agents" | "branches" | "system" | "session" | null>(null);
+  // The sidebar nav's two cards (TARGET-LAYOUT.md phase 3). Its own state, not
+  // the bar's dropdowns': the bar is not where they open from, and both must be
+  // able to be open at different times without fighting over one slot.
+  const [sidebarNavCard, setSidebarNavCard] = useState<"tools" | "agents" | null>(null);
   const [topPanelPos, setTopPanelPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
   useEffect(() => {
@@ -433,7 +437,7 @@ export function AppShell() {
   }, [rightPanelFullWidth]);
 
   const toggleTopPanel = useCallback((
-    panel: "agents" | "branches" | "system" | "tools" | "session",
+    panel: "agents" | "branches" | "system" | "session",
     keepMobileToolbarOpen = false,
   ) => {
     if (isMobile) setSidebarOpen(false);
@@ -441,12 +445,10 @@ export function AppShell() {
     if (isMobile && isNarrowMobile && keepMobileToolbarOpen) setMobileToolbarMoreOpen(true);
   }, [isMobile, isNarrowMobile]);
 
-  const handleSystemInfoToggle = useCallback((
-    panel: "system" | "tools",
-    keepMobileToolbarOpen = false,
-  ) => {
-    const opening = activeTopPanel !== panel;
-    toggleTopPanel(panel, keepMobileToolbarOpen);
+  // The bar's System cell: its prompt is read when the panel opens.
+  const handleSystemInfoToggle = useCallback((keepMobileToolbarOpen = false) => {
+    const opening = activeTopPanel !== "system";
+    toggleTopPanel("system", keepMobileToolbarOpen);
     if (!opening) return;
     toolbarFeedRef.current?.loadSystemInfo();
   }, [activeTopPanel, toggleTopPanel]);
@@ -521,6 +523,18 @@ export function AppShell() {
   useEffect(() => {
     setMobileToolbarMoreOpen(false);
   }, [isMobile, isNarrowMobile, selectedSession?.id, newSessionDraftId]);
+
+  // Escape closes the sidebar nav's card, as it closes Settings.
+  useEffect(() => {
+    if (sidebarNavCard === null) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+      event.preventDefault();
+      setSidebarNavCard(null);
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, [sidebarNavCard]);
 
   useEffect(() => {
     if (!activeTopPanel || !topBarRef.current) return;
@@ -1698,6 +1712,63 @@ export function AppShell() {
     return () => observer.disconnect();
   }, [windowTitle]);
 
+  // The sidebar nav's card (TARGET-LAYOUT.md phase 3): Tools or Agents in a
+  // centered dialog, as Settings opens. The same two panels the bar's popovers
+  // rendered, so nothing is duplicated but the mount; each renders its own
+  // empty state when there is nothing to list.
+  const closeSidebarNavCard = useCallback(() => setSidebarNavCard(null), []);
+  const sidebarNavCardNode = sidebarNavCard === null ? null : (
+    <div
+      className="sidebar-nav-backdrop"
+      onClick={(event) => { if (event.target === event.currentTarget) closeSidebarNavCard(); }}
+    >
+      <div
+        className="sidebar-nav-card motion-open-down"
+        role="dialog"
+        aria-modal="true"
+        aria-label={translate(sidebarNavCard === "tools" ? "sidebar.tabTools" : "sidebar.tabAgents")}
+      >
+        <div className="sidebar-nav-card-head">
+          <span className="sidebar-nav-card-title">
+            {translate(sidebarNavCard === "tools" ? "sidebar.tabTools" : "sidebar.tabAgents")}
+          </span>
+          <button
+            type="button"
+            className="sidebar-nav-card-close"
+            onClick={closeSidebarNavCard}
+            title={translate("chat.close")}
+            aria-label={translate("chat.close")}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <line x1="5" y1="5" x2="19" y2="19" /><line x1="19" y1="5" x2="5" y2="19" />
+            </svg>
+          </button>
+        </div>
+        <div className="sidebar-nav-card-body">
+          {sidebarNavCard === "tools" ? (
+            showChat
+              ? <ToolDefinitionsPanel loading={systemInfoLoading} tools={systemTools} translate={translate} />
+              : <div className="sidebar-nav-empty">{translate("sidebar.toolsNoSession")}</div>
+          ) : activeSessionFamily && selectedSession ? (
+            <AgentSessionPanel
+              rootSession={activeSessionFamily.root}
+              subagents={activeSessionFamily.subagents}
+              selectedSessionId={selectedSession.id}
+              runningSessionIds={runningSessionIds}
+              onSelectSession={handleSelectSession}
+              openSubagentTabIds={openSubagentTabIds}
+              onToggleSubagentTab={handleToggleSubagentTab}
+              onNewSideChat={() => handleNewSideChat(activeSessionFamily.root.id)}
+              onDeleteSession={(sessionId) => handleDeleteFamilyMember(sessionId, activeSessionFamily.root)}
+            />
+          ) : (
+            <div className="sidebar-nav-empty">{translate("sidebar.agentsNoSession")}</div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
   const sidebarContent = (
     <>
       <SessionSidebar
@@ -1728,6 +1799,11 @@ export function AppShell() {
         hiddenFinishedSessionIds={hiddenFinishedSessionIds}
         onRunningSessionIdsChange={handleRunningSessionIdsChange}
         onSessionsChange={handleSessionsChange}
+        // A nav entry opens the card, and the entry stays the same while it is
+        // open: it is a switch, not a page the sidebar is showing.
+        activeNavCard={sidebarNavCard}
+        onOpenNavCard={(card) => setSidebarNavCard((current) => current === card ? null : card)}
+        agentsRunningCount={agentsBadge?.running ? agentsBadge.count : 0}
       />
       <div style={{ padding: "8px", flexShrink: 0, display: "flex", justifyContent: "space-between", gap: 4 }}>
         {([
@@ -1747,7 +1823,7 @@ export function AppShell() {
                 flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
                 height: 32, padding: 0, background: "none", border: "none",
                 borderRadius: 9, color: "var(--text-muted)", cursor: disabled ? "default" : "pointer",
-                fontSize: 12, opacity: disabled ? 0.35 : 1,
+                fontSize: "calc(12px * var(--ui-scale))", opacity: disabled ? 0.35 : 1,
               }}
               onMouseEnter={(event) => { if (!disabled) { event.currentTarget.style.background = "var(--bg-hover)"; event.currentTarget.style.color = "var(--text)"; } }}
               onMouseLeave={(event) => { event.currentTarget.style.background = "none"; event.currentTarget.style.color = "var(--text-muted)"; }}
@@ -1769,7 +1845,7 @@ export function AppShell() {
             flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
             height: 32, padding: 0, background: "none", border: "none",
             borderRadius: 9, color: "var(--text-muted)", cursor: "pointer",
-            fontSize: 12,
+            fontSize: "calc(12px * var(--ui-scale))",
           }}
           onMouseEnter={(event) => { event.currentTarget.style.background = "var(--bg-hover)"; event.currentTarget.style.color = "var(--text)"; }}
           onMouseLeave={(event) => { event.currentTarget.style.background = "none"; event.currentTarget.style.color = "var(--text-muted)"; }}
@@ -1805,7 +1881,7 @@ export function AppShell() {
           color: "var(--warning)",
           cursor: "pointer",
           flexShrink: 0,
-          fontSize: 11,
+          fontSize: "calc(11px * var(--ui-scale))",
           lineHeight: 1.35,
           textAlign: "left",
         }}
@@ -1842,9 +1918,9 @@ export function AppShell() {
         borderRadius: 7,
         background: badge.running ? "color-mix(in srgb, var(--accent) 22%, var(--bg-panel))" : "var(--bg-selected)",
         color: "var(--accent)",
-        fontSize: 10, lineHeight: 1, fontVariantNumeric: "tabular-nums",
+        fontSize: "calc(10px * var(--ui-scale))", lineHeight: 1, fontVariantNumeric: "tabular-nums",
         fontWeight: badge.running ? 600 : undefined,
-        ...(mobile ? { position: "absolute", top: 3, right: 3, minWidth: 13, height: 13, padding: "0 3px", fontSize: 9 } : {}),
+        ...(mobile ? { position: "absolute", top: 3, right: 3, minWidth: 13, height: 13, padding: "0 3px", fontSize: "calc(9px * var(--ui-scale))" } : {}),
       }}
     >
       {badge.running && (
@@ -1884,7 +1960,7 @@ export function AppShell() {
         borderRight: "1px solid var(--border)",
         color: activeTopPanel === "agents" ? "var(--text)" : activeSessionFamily ? "var(--text-muted)" : "var(--text-dim)",
         cursor: activeSessionFamily ? "pointer" : "not-allowed", opacity: activeSessionFamily ? 1 : 0.45,
-        flexShrink: 0, fontSize: 11, whiteSpace: "nowrap",
+        flexShrink: 0, fontSize: "calc(11px * var(--ui-scale))", whiteSpace: "nowrap",
       }}
       data-mobile-toolbar-action={mobile ? "agents" : undefined}
     >
@@ -1909,7 +1985,10 @@ export function AppShell() {
     if (!mobile && !showChat) return null;
     return (
       <div style={{ display: "flex", alignItems: "stretch", height: "100%" }}>
-        {!(mobile && isNarrowMobile) && renderAgentsButton(mobile)}
+        {/* Desktop reaches Agents from the sidebar's nav now (TARGET-LAYOUT.md
+            phase 3); a phone has no sidebar in view, so its bar keeps the
+            switcher. */}
+        {mobile && !isNarrowMobile && renderAgentsButton(mobile)}
         {sessionHasBranches && (mobile ? (
           <button
             type="button"
@@ -1952,7 +2031,7 @@ export function AppShell() {
         <button
           ref={systemBtnRef}
           type="button"
-          onClick={() => handleSystemInfoToggle("system", mobile)}
+          onClick={() => handleSystemInfoToggle(mobile)}
           disabled={mobile && !showChat}
           title={translate("system.prompt")}
           aria-label={translate("system.prompt")}
@@ -1968,7 +2047,7 @@ export function AppShell() {
             cursor: mobile && !showChat ? "not-allowed" : "pointer",
             color: activeTopPanel === "system" ? "var(--text)" : "var(--text-muted)",
             opacity: mobile && !showChat ? 0.45 : 1,
-            fontSize: 11, whiteSpace: "nowrap",
+            fontSize: "calc(11px * var(--ui-scale))", whiteSpace: "nowrap",
           }}
           onMouseEnter={(event) => {
             if (mobile && !showChat) return;
@@ -1986,40 +2065,6 @@ export function AppShell() {
             <line x1="8" y1="17" x2="13" y2="17" />
           </svg>
           {!mobile && <span>{translate("system.label")}</span>}
-        </button>
-        <button
-          type="button"
-          onClick={() => handleSystemInfoToggle("tools", mobile)}
-          disabled={mobile && !showChat}
-          title={translate("tools.title")}
-          aria-label={translate("tools.title")}
-          aria-pressed={activeTopPanel === "tools"}
-          style={{
-            display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-            width: mobile ? TOP_BAR_ICON_BUTTON_SIZE : undefined,
-            height: "100%", padding: mobile ? 0 : "0 12px",
-            background: activeTopPanel === "tools" ? "var(--bg-selected)" : "none",
-            border: "none",
-            borderTop: activeTopPanel === "tools" ? "2px solid var(--accent)" : "2px solid transparent",
-            borderRight: "1px solid var(--border)",
-            cursor: mobile && !showChat ? "not-allowed" : "pointer",
-            color: activeTopPanel === "tools" ? "var(--text)" : "var(--text-muted)",
-            opacity: mobile && !showChat ? 0.45 : 1,
-            fontSize: 11, whiteSpace: "nowrap",
-          }}
-          onMouseEnter={(event) => {
-            if (mobile && !showChat) return;
-            event.currentTarget.style.color = "var(--text)";
-          }}
-          onMouseLeave={(event) => {
-            event.currentTarget.style.color = activeTopPanel === "tools" ? "var(--text)" : "var(--text-muted)";
-          }}
-          data-mobile-toolbar-action={mobile ? "tools" : undefined}
-        >
-          <svg width={mobile ? 16 : 12} height={mobile ? 16 : 12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: systemTools?.some((tool) => tool.active) ? "var(--accent)" : "var(--text-dim)", flexShrink: 0 }} aria-hidden="true">
-            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z" />
-          </svg>
-          {!mobile && <span>{translate("tools.label")}</span>}
         </button>
       </div>
     );
@@ -2092,7 +2137,7 @@ export function AppShell() {
           background: activeTopPanel === "session" ? "var(--bg-selected)" : "none",
           border: "none",
           borderTop: activeTopPanel === "session" ? "2px solid var(--accent)" : "2px solid transparent",
-          fontSize: 11, color: "var(--text-muted)",
+          fontSize: "calc(11px * var(--ui-scale))", color: "var(--text-muted)",
           whiteSpace: "nowrap", cursor: showChat ? "pointer" : "default",
           fontVariantNumeric: "tabular-nums",
         }}
@@ -2442,13 +2487,6 @@ export function AppShell() {
                   translate={translate}
                 />
               )}
-              {activeTopPanel === "tools" && (
-                <ToolDefinitionsPanel
-                  loading={systemInfoLoading}
-                  tools={systemTools}
-                  translate={translate}
-                />
-              )}
               {activeTopPanel === "session" && (
                 <div className="session-info-popover" style={{
                   background: "var(--bg-panel)",
@@ -2504,7 +2542,7 @@ export function AppShell() {
                       compact = false,
                     ) => (
                         <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text)", marginBottom: 6 }}>{title}</div>
+                          <div style={{ fontSize: "calc(11px * var(--ui-scale))", fontWeight: 700, color: "var(--text)", marginBottom: 6 }}>{title}</div>
                           <div style={{
                             display: "grid",
                             gridTemplateColumns: compact ? "max-content max-content" : "auto minmax(0, 1fr)",
@@ -2582,7 +2620,7 @@ export function AppShell() {
                     };
                     const sessionInfoSection = (
                       <div style={{ minWidth: 0 }}>
-                         <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text)", marginBottom: 6 }}>{translate("session.infoSection")}</div>
+                         <div style={{ fontSize: "calc(11px * var(--ui-scale))", fontWeight: 700, color: "var(--text)", marginBottom: 6 }}>{translate("session.infoSection")}</div>
                         <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr) auto", columnGap: 12, rowGap: 8, alignItems: "start" }}>
                           {sessionRows.map((row) => (
                             <div key={`session-info:${row.label}`} style={{ display: "contents" }}>
@@ -2608,7 +2646,7 @@ export function AppShell() {
                     );
                     const projectInfoSection = projectRows.length > 0 ? (
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text)", marginBottom: 6 }}>{translate("session.projectSection")}</div>
+                        <div style={{ fontSize: "calc(11px * var(--ui-scale))", fontWeight: 700, color: "var(--text)", marginBottom: 6 }}>{translate("session.projectSection")}</div>
                         <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr) auto", columnGap: 12, rowGap: 8, alignItems: "start" }}>
                           {projectRows.map((row) => (
                             <div key={`project-info:${row.label}`} style={{ display: "contents" }}>
@@ -2634,7 +2672,7 @@ export function AppShell() {
                           ? "1fr"
                           : "minmax(360px, 1.7fr) minmax(140px, 0.55fr) minmax(190px, 0.75fr)",
                         gap: isMobile ? 16 : 24,
-                        fontSize: 12,
+                        fontSize: "calc(12px * var(--ui-scale))",
                         lineHeight: 1.5,
                         fontFamily: "var(--font-mono)",
                       }}>
@@ -2647,7 +2685,7 @@ export function AppShell() {
                       </div>
                     );
                   })() : (
-                    <div style={{ fontSize: 12, color: "var(--text-muted)", fontStyle: "italic" }}>
+                    <div style={{ fontSize: "calc(12px * var(--ui-scale))", color: "var(--text-muted)", fontStyle: "italic" }}>
                        {translate("session.load")}
                     </div>
                   )}
@@ -2716,8 +2754,8 @@ export function AppShell() {
               role="status"
               style={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, padding: 24, color: "var(--text-muted)", textAlign: "center" }}
             >
-               <div style={{ fontSize: 14, color: "var(--text)" }}>{translate("workspace.opening")}</div>
-              <div style={{ maxWidth: "min(720px, 100%)", overflowWrap: "anywhere", fontFamily: "var(--font-mono)", fontSize: 12 }}>
+               <div style={{ fontSize: "calc(14px * var(--ui-scale))", color: "var(--text)" }}>{translate("workspace.opening")}</div>
+              <div style={{ maxWidth: "min(720px, 100%)", overflowWrap: "anywhere", fontFamily: "var(--font-mono)", fontSize: "calc(12px * var(--ui-scale))" }}>
                 {initialNavigation.requestedCwd}
               </div>
             </div>
@@ -2726,11 +2764,11 @@ export function AppShell() {
               role="alert"
               style={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, padding: 24, color: "var(--text-muted)", textAlign: "center" }}
             >
-               <div style={{ fontSize: 14, color: "var(--danger)" }}>{translate("workspace.unable")}</div>
-              <div style={{ maxWidth: "min(720px, 100%)", overflowWrap: "anywhere", fontFamily: "var(--font-mono)", fontSize: 12 }}>
+               <div style={{ fontSize: "calc(14px * var(--ui-scale))", color: "var(--danger)" }}>{translate("workspace.unable")}</div>
+              <div style={{ maxWidth: "min(720px, 100%)", overflowWrap: "anywhere", fontFamily: "var(--font-mono)", fontSize: "calc(12px * var(--ui-scale))" }}>
                 {initialNavigation.requestedCwd}
               </div>
-              <div style={{ maxWidth: 720, fontSize: 12 }}>{initialCwdError}</div>
+              <div style={{ maxWidth: 720, fontSize: "calc(12px * var(--ui-scale))" }}>{initialCwdError}</div>
               {/* A way out without the sidebar (closed at phone width): as
                   for a linked session that is gone, the project the sidebar
                   adopts next opens a fresh composer (#1879). */}
@@ -2750,7 +2788,7 @@ export function AppShell() {
                   borderRadius: 6,
                   background: "transparent",
                   color: "var(--text)",
-                  fontSize: 12,
+                  fontSize: "calc(12px * var(--ui-scale))",
                   cursor: "pointer",
                 }}
               >
@@ -2759,7 +2797,7 @@ export function AppShell() {
             </div>
           ) : showPlaceholder ? (
             activeCwd ? (
-              <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", fontSize: 15 }}>
+              <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", fontSize: "calc(15px * var(--ui-scale))" }}>
                  {translate("workspace.selectSession")}
               </div>
             ) : (
@@ -2768,8 +2806,8 @@ export function AppShell() {
                   <line x1="20" y1="12" x2="4" y2="12" /><polyline points="10 6 4 12 10 18" />
                 </svg>
                 <div>
-                   <div style={{ fontSize: 18, fontWeight: 600, color: "var(--text)", marginBottom: 8 }}>{translate("workspace.getStarted")}</div>
-                  <div style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.8 }}>
+                   <div style={{ fontSize: "calc(18px * var(--ui-scale))", fontWeight: 600, color: "var(--text)", marginBottom: 8 }}>{translate("workspace.getStarted")}</div>
+                  <div style={{ fontSize: "calc(12px * var(--ui-scale))", color: "var(--text-muted)", lineHeight: 1.8 }}>
                      <span style={{ color: "var(--text-dim)", marginRight: 6 }}>1.</span>{translate("workspace.selectProject")}<br />
                      <span style={{ color: "var(--text-dim)", marginRight: 6 }}>2.</span>{translate("workspace.addModels")}
                   </div>
@@ -2900,7 +2938,7 @@ export function AppShell() {
             );
           })}
           {!activeFileTab?.filePath && !terminalTabs.some((tab) => tab.id === activeFileTabId) && !activeAgentTab && !activeLongLivedTab && (
-            <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-dim)", fontSize: 12 }}>
+            <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-dim)", fontSize: "calc(12px * var(--ui-scale))" }}>
                {translate("files.noneOpen")}
             </div>
           )}
@@ -2953,6 +2991,7 @@ export function AppShell() {
         </div>
       </div>
     </div>
+    {sidebarNavCardNode}
     {settingsSection && (
       <SettingsPanel
         cwd={projectTrustCwd}

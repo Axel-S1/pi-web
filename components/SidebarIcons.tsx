@@ -278,6 +278,16 @@ export function MessageIcon(props: SidebarIconProps) {
   return <SidebarIcon {...props}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></SidebarIcon>;
 }
 
+/** The Tools view: the chat bar's wrench, so the moved cell keeps its mark. */
+export function ToolIcon(props: SidebarIconProps) {
+  return <SidebarIcon {...props}><path d="m14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.1 2.1 0 0 1-3-3z" /><path d="M14.7 6.3 17 4" /></SidebarIcon>;
+}
+
+/** The Agents view: the subagent switcher's robot face, as its cell drew it. */
+export function AgentsIcon(props: SidebarIconProps) {
+  return <SidebarIcon {...props}><rect x="5" y="7" width="14" height="11" rx="2" /><path d="M9 11h.01M15 11h.01M9 15h6M12 7V4M10 4h4" /></SidebarIcon>;
+}
+
 /** "@ mention in chat": the files tab's and the file viewer's insert-a-reference button. */
 /**
  * The file tree's quick Mention: the @ followed by two text lines ("@path"),

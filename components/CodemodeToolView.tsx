@@ -80,7 +80,7 @@ export function CodemodeCallList({ calls, omitted, divider }: {
         background: "var(--bg-subtle)",
         padding: "6px 10px",
         fontFamily: "var(--font-mono)",
-        fontSize: "calc(11.5px + var(--chat-font-size-offset, 0px))",
+        fontSize: "calc(11.5px * var(--ui-scale) + var(--chat-font-size-offset, 0px))",
         lineHeight: 1.5,
         display: "flex",
         flexDirection: "column",
@@ -88,7 +88,7 @@ export function CodemodeCallList({ calls, omitted, divider }: {
         minWidth: 0,
       }}
     >
-      <div style={{ color: "var(--text-dim)", fontFamily: "inherit", fontSize: 11 }}>{t("codemode.calls")}</div>
+      <div style={{ color: "var(--text-dim)", fontFamily: "inherit", fontSize: "calc(11px * var(--ui-scale))" }}>{t("codemode.calls")}</div>
       {omitted > 0 && (
         <div style={{ color: "var(--text-dim)" }}>{t("codemode.omittedCalls", { count: omitted })}</div>
       )}

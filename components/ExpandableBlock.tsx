@@ -53,7 +53,7 @@ export function ExpandableBlock({ label, title, details, children }: {
             border: "none",
             cursor: "pointer",
             color: "var(--text-dim)",
-            fontSize: "calc(13px + var(--chat-font-size-offset, 0px))",
+            fontSize: "calc(13px * var(--ui-scale) + var(--chat-font-size-offset, 0px))",
           }}
         >
           <svg
@@ -83,7 +83,7 @@ export function ExpandableBlock({ label, title, details, children }: {
             overflowY: "auto",
             padding: "7px 10px",
             color: "var(--text-muted)",
-            fontSize: "calc(13px + var(--chat-font-size-offset, 0px))",
+            fontSize: "calc(13px * var(--ui-scale) + var(--chat-font-size-offset, 0px))",
             lineHeight: 1.55,
             wordBreak: "break-word",
           }}
@@ -101,8 +101,8 @@ export const EXPANDABLE_TITLE_STYLE = {
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
-  fontSize: "calc(13px + var(--chat-font-size-offset, 0px))",
+  fontSize: "calc(13px * var(--ui-scale) + var(--chat-font-size-offset, 0px))",
 } as const;
 
 /** Counts and notes after the title. */
-export const EXPANDABLE_DETAILS_STYLE = { flexShrink: 0, color: "var(--text-dim)", fontSize: 12 } as const;
+export const EXPANDABLE_DETAILS_STYLE = { flexShrink: 0, color: "var(--text-dim)", fontSize: "calc(12px * var(--ui-scale))" } as const;

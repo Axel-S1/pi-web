@@ -2,8 +2,8 @@ import { getBrowserStorage } from "./browser-storage";
 import { RECENT_SECTIONS, type RecentSection, type SidebarListMode } from "./session-tree";
 
 /**
- * Per-browser sidebar preferences: the active tab (sessions or files), the
- * user's explicit project group expand/collapse choices, the archive view's
+ * Per-browser sidebar preferences: the active view (sessions, files, tools or
+ * agents), the user's explicit project group expand/collapse choices, the archive view's
  * folded projects, whether the pinned section is collapsed, the session list's
  * mode (by project or recent) and the recent list's folded date sections, whether the files section below the sessions is
  * collapsed, whether the files tab or section lists ignored files, whether the
@@ -42,7 +42,19 @@ const MAX_GROUP_EXPANSION_ENTRIES = 300;
 /** Oldest folders are dropped beyond this many. */
 const MAX_NON_GIT_CWDS = 50;
 
-export type SidebarTab = "sessions" | "files";
+/**
+ * The sidebar's view. Tools and Agents are views too (TARGET-LAYOUT.md phase 3):
+ * the chat bar's two cells moved here as the sidebar's own pages, not the right
+ * panel's tabs.
+ */
+export type SidebarTab = "sessions" | "files" | "tools" | "agents";
+
+/** Every view, in the order the nav lists them. */
+export const SIDEBAR_TABS: readonly SidebarTab[] = ["sessions", "files", "tools", "agents"];
+
+function isSidebarTab(value: string | null): value is SidebarTab {
+  return value !== null && (SIDEBAR_TABS as readonly string[]).includes(value);
+}
 
 /** Flat list (default) or folder tree for the Git changes panel. */
 export type ChangesViewMode = "list" | "tree";
@@ -56,7 +68,10 @@ interface StorageLike {
 export function loadSidebarTab(storage: StorageLike | null = getBrowserStorage()): SidebarTab {
   if (!storage) return "sessions";
   try {
-    return storage.getItem(SIDEBAR_TAB_STORAGE_KEY) === "files" ? "files" : "sessions";
+    // A stored value from another version (or a hand-edited one) falls back to
+    // the default rather than reaching the sidebar as an unknown view.
+    const stored = storage.getItem(SIDEBAR_TAB_STORAGE_KEY);
+    return isSidebarTab(stored) ? stored : "sessions";
   } catch {
     return "sessions";
   }

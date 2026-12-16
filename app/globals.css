@@ -27,28 +27,38 @@
   --font-mono-font: var(--font-mono);
 }
 
-/* The palette: one near-black neutral canvas, surfaces that step up by a few
-   points of luminance, hairline separators, and a single desaturated accent
-   for the marks that have to be found at a glance (a selected row's bar, a
-   focus ring, a primary button). Nothing here glows: depth comes from the
-   surface steps, not from light. TARGET-LAYOUT.md phase 1. */
+/* The palette: a deep near-black canvas under translucent panels, a cyan
+   accent that outlines what has focus or is chosen, and hairline separators
+   that carry a little of that cyan. Surfaces are translucent where something
+   real sits behind them (the canvas, another panel) and composite to the
+   values the status colors were measured against, so the contrast holds with
+   or without backdrop blur support. TARGET-LAYOUT.md phase 1, revised: the
+   glass layer and the glow are back, in cyan. */
 :root {
   color-scheme: dark;
-  --bg: #131416;
-  --bg-panel: #17181b;
-  --bg-hover: #1f2023;
-  --bg-selected: #26282c;
-  --border: #2b2c30;
-  --text: #eceef1;
-  --text-muted: #a6a9ae;
-  --text-dim: #8b8e93;
-  --accent: #8fa4c8;
-  --accent-hover: #a8b9d8;
-  --accent-contrast: #0d1220;
-  --user-bg: #1d1f22;
-  --assistant-bg: #131416;
-  --tool-bg: #1a1b1e;
-  --bg-subtle: rgba(255,255,255,0.05);
+  --bg: #0b0e11;
+  /* Translucent over --bg; the rgb here is that composite, which is what the
+     contrast test measures. */
+  --bg-panel: rgba(19, 23, 27, 0.72);
+  --bg-hover: rgba(255, 255, 255, 0.06);
+  --bg-selected: rgba(34, 211, 238, 0.14);
+  --border: rgba(140, 210, 225, 0.14);
+  --text: #e8edf1;
+  --text-muted: #a3b0b8;
+  --text-dim: #7d8b94;
+  --accent: #22d3ee;
+  --accent-hover: #67e8f9;
+  --accent-contrast: #06141a;
+  /* The neon contour: a border that carries the accent, and the bloom that
+     sits under a chosen surface. */
+  --accent-line: color-mix(in srgb, var(--accent) 38%, transparent);
+  --accent-glow: color-mix(in srgb, var(--accent) 30%, transparent);
+  --glass-blur: 18px;
+  --glass-saturate: 1.35;
+  --user-bg: rgba(34, 211, 238, 0.07);
+  --assistant-bg: #0b0e11;
+  --tool-bg: rgba(16, 20, 25, 0.68);
+  --bg-subtle: rgba(255, 255, 255, 0.05);
   /* The radius scale: sidebar rows and small chips, cards and popovers,
      and the composer's card. Component styles still carry their own values;
      they move onto these as their phase touches them. */
@@ -56,7 +66,15 @@
   --radius-md: 10px;
   --radius-lg: 14px;
   --chat-content-max-width: 820px;
-  --chat-content-font-size: 14px;
+  /**
+   * How much larger than the drawn sizes the whole interface renders: every
+   * literal size below multiplies by this, so one number resizes the UI. It is
+   * a plain number (not a length), because `calc(12px * 1.4)` needs one.
+   * Not `zoom`: the panel drags read `clientX` and write CSS px, and a zoomed
+   * root makes every drag overshoot by the factor.
+   */
+  --ui-scale: 1.08;
+  --chat-content-font-size: calc(14px * var(--ui-scale));
   --danger: #ff8a8a;
   --warning: #fbbf24;
   --success: #4ade80;
@@ -221,7 +239,7 @@ html, body {
   color: var(--text);
   font-family: var(--font-ui);
   font-weight: var(--font-ui-weight);
-  font-size: 14px;
+  font-size: calc(14px * var(--ui-scale));
   overscroll-behavior: none;
 }
 
@@ -416,14 +434,14 @@ html.dark {
 .web-login-brand h1 {
   margin: 0 0 3px;
   color: var(--text);
-  font-size: 22px;
+  font-size: calc(22px * var(--ui-scale));
   letter-spacing: 0;
 }
 
 .web-login-brand p {
   margin: 0;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--ui-scale));
 }
 
 .web-login-form {
@@ -470,7 +488,7 @@ html.dark {
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 16px;
+  font-size: calc(16px * var(--ui-scale));
 }
 
 .web-login-form input::placeholder {
@@ -481,7 +499,7 @@ html.dark {
   min-height: 17px;
   margin: 7px 4px 0;
   color: var(--danger);
-  font-size: 11px;
+  font-size: calc(11px * var(--ui-scale));
   line-height: 17px;
 }
 
@@ -502,7 +520,7 @@ html.dark .web-login-error {
   color: var(--accent-contrast);
   cursor: pointer;
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px * var(--ui-scale));
   font-weight: 600;
   letter-spacing: 0;
 }
@@ -591,7 +609,7 @@ html.dark .web-login-error {
   background: var(--terminal-header-bg);
   color: var(--terminal-muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: calc(11px * var(--ui-scale));
 }
 
 .terminal-panel-actions {
@@ -653,7 +671,7 @@ html.dark .web-login-error {
   padding: 7px 12px;
   color: var(--terminal-muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: calc(11px * var(--ui-scale));
 }
 
 .terminal-panel-header button:not(:disabled):hover {
@@ -677,7 +695,7 @@ html.dark .web-login-error {
   background: var(--terminal-error-bg);
   color: var(--terminal-error-text);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: calc(11px * var(--ui-scale));
 }
 
 .terminal-xterm {
@@ -717,7 +735,7 @@ html[data-keyboard-open] .terminal-extra-keys {
   background: transparent;
   color: var(--terminal-key);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: calc(12px * var(--ui-scale));
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
@@ -958,7 +976,7 @@ html[data-keyboard-open] .terminal-extra-keys {
   background: transparent;
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: calc(11px * var(--ui-scale));
   text-align: left;
 }
 
@@ -1054,7 +1072,7 @@ button.extension-widget-trigger:focus-visible {
   padding: 8px 12px;
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: calc(14px + var(--chat-font-size-offset, 0px));
+  font-size: calc(14px * var(--ui-scale) + var(--chat-font-size-offset, 0px));
   line-height: 1.45;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -1067,7 +1085,7 @@ button.extension-widget-trigger:focus-visible {
   margin: 0;
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: calc(13px + var(--chat-font-size-offset, 0px));
+  font-size: calc(13px * var(--ui-scale) + var(--chat-font-size-offset, 0px));
   line-height: 1.45;
   white-space: pre;
   overflow-x: auto;
@@ -1122,7 +1140,7 @@ button.extension-widget-trigger:focus-visible {
   min-height: 35px;
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: calc(11px * var(--ui-scale));
   line-height: 1.45;
   white-space: pre;
 }
@@ -1194,19 +1212,19 @@ button.extension-widget-trigger:focus-visible {
    are these numbers in JS too (ROW_SIZES, lib/session-tree.ts), switched
    by the same query (useTouchRows, hooks/useIsMobile.ts). */
 :root {
-  --top-bar-height: 36px;
-  --row-height: 28px;
-  --row-button: 24px;
-  --row-height-compact: 24px;
-  --row-button-compact: 20px;
+  --top-bar-height: calc(36px * var(--ui-scale));
+  --row-height: calc(34px * var(--ui-scale));
+  --row-button: calc(28px * var(--ui-scale));
+  --row-height-compact: calc(28px * var(--ui-scale));
+  --row-button-compact: calc(24px * var(--ui-scale));
 }
 @media (max-width: 640px), (pointer: coarse) {
   :root {
-    --top-bar-height: 44px;
-    --row-height: 44px;
-    --row-button: 32px;
-    --row-height-compact: 36px;
-    --row-button-compact: 32px;
+    --top-bar-height: calc(44px * var(--ui-scale));
+    --row-height: calc(44px * var(--ui-scale));
+    --row-button: calc(32px * var(--ui-scale));
+    --row-height-compact: calc(36px * var(--ui-scale));
+    --row-button-compact: calc(32px * var(--ui-scale));
   }
 }
 
@@ -1243,14 +1261,14 @@ pre, code {
 
 /* react-markdown output styles */
 .chat-content {
-  --chat-font-size-offset: calc(var(--chat-content-font-size, 14px) - 14px);
+  --chat-font-size-offset: calc(var(--chat-content-font-size, calc(14px * var(--ui-scale))) - calc(14px * var(--ui-scale)));
 }
 
 .markdown-body {
   min-width: 0;
   max-width: 100%;
   overflow-x: hidden;
-  font-size: calc(14px + var(--chat-font-size-offset, 0px));
+  font-size: calc(14px * var(--ui-scale) + var(--chat-font-size-offset, 0px));
   line-height: 1.7;
   color: var(--text);
   word-break: break-word;
@@ -1411,7 +1429,7 @@ pre, code {
   border-collapse: separate;
   border-spacing: 0;
   min-width: 100%;
-  font-size: calc(13px + var(--chat-font-size-offset, 0px));
+  font-size: calc(13px * var(--ui-scale) + var(--chat-font-size-offset, 0px));
 }
 .markdown-table-wrap > table { width: max-content; }
 .markdown-body th, .markdown-body td {
@@ -1487,7 +1505,7 @@ pre, code {
    a status box and its bars only line up in columns. */
 .markdown-custom-message {
   font-family: "Terminal Drawing", "Terminal Drawing Windows", var(--font-mono);
-  font-size: calc(13px + var(--chat-font-size-offset, 0px));
+  font-size: calc(13px * var(--ui-scale) + var(--chat-font-size-offset, 0px));
   line-height: 1.32;
 }
 .markdown-custom-message p {
@@ -1546,7 +1564,7 @@ pre, code {
   padding-top: 8px;
   border-top: 1px solid var(--border);
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--ui-scale));
 }
 .compaction-file-details summary {
   cursor: pointer;
@@ -1559,7 +1577,7 @@ pre, code {
 .compaction-file-title {
   margin-bottom: 4px;
   color: var(--text);
-  font-size: 11px;
+  font-size: calc(11px * var(--ui-scale));
   font-weight: 650;
 }
 .compaction-file-list {
@@ -1571,7 +1589,7 @@ pre, code {
   border-radius: 6px;
   background: var(--bg-panel);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: calc(11px * var(--ui-scale));
   line-height: 1.45;
   list-style: none;
 }
@@ -1658,7 +1676,7 @@ pre, code {
   background: var(--bg-panel);
   border-bottom: 1px solid var(--border);
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: calc(11px * var(--ui-scale));
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1682,7 +1700,7 @@ pre, code {
   color: var(--text-muted);
   cursor: pointer;
   font: inherit;
-  font-size: 11px;
+  font-size: calc(11px * var(--ui-scale));
   line-height: 1.25;
 }
 .markdown-code-action:hover:not(:disabled) {
@@ -1714,7 +1732,7 @@ pre, code {
 .mermaid-block-error {
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: calc(12px * var(--ui-scale));
 }
 
 .mermaid-preview-button {
@@ -1888,7 +1906,7 @@ pre, code {
   overflow: hidden;
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: calc(11px * var(--ui-scale));
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1953,7 +1971,7 @@ pre, code {
   height: 22px;
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: calc(12px * var(--ui-scale));
   line-height: 22px;
   text-align: center;
   user-select: none;
@@ -1987,7 +2005,7 @@ pre, code {
   }
 
   .mermaid-zoom-title {
-    font-size: 10px;
+    font-size: calc(10px * var(--ui-scale));
   }
 
   .mermaid-zoom-viewport {
@@ -2054,7 +2072,7 @@ pre, code {
   border: 0;
   border-left: 1px solid var(--border);
   font: inherit;
-  font-size: 11px;
+  font-size: calc(11px * var(--ui-scale));
   font-weight: 500;
   letter-spacing: 0;
   cursor: pointer;
@@ -2096,7 +2114,7 @@ pre, code {
   color: var(--text);
   font-family: var(--font-mono);
   font-weight: var(--font-mono-weight);
-  font-size: 13px;
+  font-size: calc(13px * var(--ui-scale));
   line-height: 1.6;
   tab-size: 4;
   white-space: pre;
@@ -2111,7 +2129,7 @@ pre, code {
 /* iOS zooms into a field under 16px when it is focused. */
 @media (pointer: coarse) {
   .file-text-editor {
-    font-size: 16px;
+    font-size: calc(16px * var(--ui-scale));
   }
 }
 
@@ -2124,7 +2142,7 @@ pre, code {
   border-bottom: 1px solid var(--border);
   background: var(--bg-panel);
   color: var(--warning);
-  font-size: 12px;
+  font-size: calc(12px * var(--ui-scale));
   flex-shrink: 0;
 }
 
@@ -2259,7 +2277,7 @@ pre, code {
 
 .new-session-brand-name {
   color: var(--text);
-  font-size: 22px;
+  font-size: calc(22px * var(--ui-scale));
   font-weight: 700;
   line-height: 1.15;
   white-space: nowrap;
@@ -2274,7 +2292,7 @@ pre, code {
   gap: 6px;
   min-width: 0;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: calc(11px * var(--ui-scale));
   line-height: 1.4;
   white-space: nowrap;
 }
@@ -2343,7 +2361,7 @@ pre, code {
   }
 
   .new-session-brand-name {
-    font-size: 20px;
+    font-size: calc(20px * var(--ui-scale));
   }
 }
 
@@ -2368,7 +2386,7 @@ pre, code {
   gap: 6px;
   min-width: 0;
   box-sizing: border-box;
-  font-size: 11px;
+  font-size: calc(11px * var(--ui-scale));
   font-weight: 400;
   line-height: 1;
 }
@@ -2403,7 +2421,7 @@ pre, code {
    still lost a fraction of a pixel, enough for its ellipsis. */
 .project-picker.is-inline {
   gap: 2px;
-  font-size: 12px;
+  font-size: calc(12px * var(--ui-scale));
 }
 
 .project-picker.is-inline .project-picker-button {
@@ -2543,7 +2561,7 @@ pre, code {
 .project-picker-note {
   flex: none;
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: calc(10px * var(--ui-scale));
 }
 
 /* Something runs or waits in another project (the files tab). */
@@ -2703,7 +2721,7 @@ pre, code {
   padding: 12px 16px;
   overflow-x: auto;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: calc(13px * var(--ui-scale));
   margin: 12px 0;
 }
 .markdown-file-preview code {
@@ -2739,7 +2757,7 @@ pre, code {
   margin-top: 8px;
 }
 .markdown-frontmatter-tag {
-  font-size: 12px;
+  font-size: calc(12px * var(--ui-scale));
   line-height: 1.6;
   color: var(--text-muted);
   background: var(--bg-subtle);
@@ -2752,7 +2770,7 @@ pre, code {
   grid-template-columns: auto 1fr;
   gap: 5px 14px;
   margin: 10px 0 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--ui-scale));
   line-height: 1.55;
 }
 .markdown-frontmatter-row {
@@ -3107,7 +3125,7 @@ span.token.table {
   textarea,
   input,
   select {
-    font-size: 16px !important;
+    font-size: calc(16px * var(--ui-scale)) !important;
   }
   .chat-input-textarea {
     font-size: max(16px, var(--chat-content-font-size, 14px)) !important;
@@ -3156,9 +3174,62 @@ span.token.table {
   }
 }
 
-/* Depth comes from the surface steps, not from light: no ambient glow behind
-   the app and no refracted surfaces. Only what truly floats (a popover, a
-   dialog, a menu) casts a shadow, and a short one. TARGET-LAYOUT.md phase 1. */
+/* Glass and neon, in cyan (TARGET-LAYOUT.md phase 1, revised). Depth comes from
+   a soft bloom behind the canvas and translucent surfaces that refract what is
+   under them; the contour is the accent at low strength, on the edges of the
+   things that hold focus or a choice. The blur is decoration: the composite
+   colors above are what text is measured against, and
+   prefers-reduced-transparency drops the refraction without changing them. */
+
+/* The ambient glow: two wide, dim cyan washes at opposite corners, fixed, so
+   the canvas is a surface with light in it rather than a flat fill. */
+html.dark body {
+  background:
+    radial-gradient(1100px 620px at 10% -10%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 62%),
+    radial-gradient(900px 540px at 104% 108%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html.dark body {
+    background: var(--bg);
+  }
+}
+
+/* A refracted panel: the blur and the saturation lift, on the surfaces that do
+   sit over something (the top bar, the sidebar, the composer, a menu, a
+   dialog). `.glass` is the class the layouts reach for when they want it on a
+   surface of their own. */
+html.dark .app-topbar,
+html.dark .sidebar-container,
+html.dark .glass {
+  background: var(--bg-panel) !important;
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html.dark .app-topbar,
+  html.dark .sidebar-container,
+  html.dark .glass {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* The neon contour on the surfaces that float or hold a choice: a hairline of
+   the accent and a bloom under it, never a hard ring. */
+html.dark .app-topbar,
+html.dark .sidebar-container,
+html.dark .chat-composer,
+html.dark .composer-palette,
+html.dark .settings-dialog-surface,
+html.dark .config-panel-root.is-modal > .config-panel-surface,
+html.dark .project-trust-dialog,
+html.dark .sidebar-nav-card {
+  border-color: var(--accent-line) !important;
+}
 
 /* The composer is the one surface that answers focus, with the accent's
    border and a ring at a third of the strength the glass layer used. */
@@ -3186,10 +3257,12 @@ html.dark .project-trust-dialog {
   box-shadow: 0 18px 48px -12px rgba(0, 0, 0, 0.65);
 }
 
-/* The selected session row takes --bg-selected plus the accent bar the tree
-   already draws; no tinted fill and no inset ring on top of it. */
+/* The selected session row: the accent tint and a left bar the tree draws,
+   and a short bloom so the choice reads as lit. */
 html.dark .session-tree-session.is-selected {
   background: var(--bg-selected);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent),
+    0 0 18px -8px var(--accent-glow);
 }
 
 html.dark .right-panel-container.right-panel-full-width {

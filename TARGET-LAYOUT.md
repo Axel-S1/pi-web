@@ -62,33 +62,42 @@ these tokens. Changing surfaces after the components would mean restyling twice.
 
 
 ### Phase 3 — Chat column loses its bar (the five actions move out first)
-Split by what each action acts on, decided in m00614; nothing is dropped, four
-things move and two become `/` commands.
+Split by what each action acts on; nothing is dropped. Two became commands and
+are **done** (`b77fd0a1`); System stays for now; Tools and Agents move into the
+**left** sidebar.
 
-- **System** (prompt + info) → **stays where it is** (m00666: the Settings move
-  needs `systemPrompt`/`systemTools` threaded through, too much for now). It keeps
-  its cell until a later phase decides.
-- **Tools** (active tool list) and **Agents** (subagent switcher) → the right
-  panel, each its own tab. Both components already exist (`ToolDefinitionsPanel`,
-  `AgentSessionPanel`); the panel's `Tab` union gains the two kinds. **These two
-  wait for phase 4**, which builds the panel's tabs (m00614: right panel later).
-- **Full history** → `/history` slash command. Register in
-  `lib/composer-slash-commands.ts:22` `BUILTIN_SLASH_COMMANDS`, handle in
-  `hooks/useAgentSession.ts:2200` `handleBuiltinSlashCommand` (the body is today's
-  `handleViewFullHistory`, `components/AppShell.tsx:1603` — a `window.open` of
-  the export URL).
-- **Generate title** → `/title` slash command, same two files; body is today's
-  `handleAutoName` (`components/AppShell.tsx:1229`), which POSTs
-  `/api/sessions/{id}/auto-name`. Its button state (`autoNameStatus`, the
-  spinner/✓/error cells) collapses into a success/error notice, and
-  `autoNameStatus`/`autoNameTimerRef` leave AppShell.
-- Phase 3 itself is the two that need nothing built: `/history` and `/title`.
-  The bar keeps its System, Tools and Agents cells until later phases give them
-  homes; it goes when the last cell does.
-- Acceptance: `/history` and `/title` appear in the palette, run while idle and
-  mid-stream where they should, and report through notices; the two buttons are
-  gone from the bar and its remaining cells still work; `tsc`, the palette and
-  slash-command tests, and the mobile toolbar (`data-mobile-toolbar`) unchanged.
+Done (`b77fd0a1`):
+- **Full history** → `/history` built-in slash command
+  (`lib/composer-slash-commands.ts` `BUILTIN_SLASH_COMMANDS`,
+  `hooks/useAgentSession.ts` `handleBuiltinSlashCommand`): opens the session's
+  export in a new tab, and says so instead for an unsaved session.
+- **Generate title** → `/title`, same two files: POSTs
+  `/api/sessions/{id}/auto-name` and reports through a notice; the page adopts
+  the name via the hook's `onSessionRenamed` (ChatWindow → AppShell). The old
+  button's `AutoNameStatus`, its spinner/✓/error cells and `autoNameTimerRef`
+  are gone from `components/AppShell.tsx`.
+
+Remaining in this phase:
+- **Tools** (active tool list) and **Agents** (subagent switcher) → a **left
+  sidebar** section each (m00805: left, not right). Both components already
+  exist (`ToolDefinitionsPanel`, `AgentSessionPanel`).
+  - The sidebar's section system is `SidebarTab = "sessions" | "files"`
+    (`lib/sidebar-prefs.ts:45`), rendered as the two `.sidebar-tab` cells in
+    `.sidebar-toprow` and the two `.sidebar-panel`s; a section is a third and
+    fourth value plus their panels.
+  - Cost to know: at `SIDEBAR_MIN_WIDTH = 180`, four tabs get 45px each, so the
+    label row cannot fit and `data-fit` hides every label — the icons alone
+    would have to say what a tab is. A five-cell `More` or an icon-only strip is
+    the likely shape.
+- **System** (prompt + info) → **stays where it is** (m00666; the Settings move
+  needs `systemPrompt`/`systemTools` threaded through). It keeps its cell until
+  a later phase decides.
+- The bar goes when its last cell does.
+
+Acceptance for what remains: Tools and Agents reachable from the sidebar without
+moving their content; the bar keeps only System until it too finds a home;
+`tsc`, the sidebar/session tests and the mobile toolbar (`data-mobile-toolbar`)
+unchanged.
 
 ### Phase 4 — Right panel becomes a start surface
 - `components/AppShell.tsx` (~2984): the right panel keeps its tab strip but gains a

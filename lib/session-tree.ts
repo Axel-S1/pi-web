@@ -26,6 +26,8 @@ import { storedProjectName, type ProjectMovePosition, type SessionUiFamilyState,
 import type { SessionInfo } from "./types";
 import { workspaceKeyOf } from "./workspace-memory";
 
+import { scaled } from "./ui-scale";
+
 export type SidebarLayout = "desktop" | "mobile";
 /** Families grouped by project (the default), or one list across projects, newest first. */
 export type SidebarListMode = "projects" | "recent";
@@ -42,8 +44,8 @@ export type SidebarRowKind =
  * pointer, the CSS tokens' query).
  */
 export const ROW_SIZES: Record<SidebarLayout, { regular: number; compact: number }> = {
-  desktop: { regular: 28, compact: 24 },
-  mobile: { regular: 44, compact: 36 },
+  desktop: { regular: scaled(34), compact: scaled(28) },
+  mobile: { regular: scaled(44), compact: scaled(36) },
 };
 
 function rowHeightsFor({ regular, compact }: { regular: number; compact: number }): Record<SidebarRowKind, number> {

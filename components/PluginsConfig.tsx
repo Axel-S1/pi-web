@@ -169,7 +169,7 @@ function ResourceList({ pkg }: { pkg: PluginPackageInfo }) {
 
   if (groups.length === 0) {
     return (
-      <div style={{ fontSize: 12, color: "var(--text-dim)" }}>
+      <div style={{ fontSize: "calc(12px * var(--ui-scale))", color: "var(--text-dim)" }}>
         {t("i18n.noResolvedResources")}
       </div>
     );
@@ -193,7 +193,7 @@ function ResourceList({ pkg }: { pkg: PluginPackageInfo }) {
         >
           <div
             style={{
-              fontSize: 10,
+              fontSize: "calc(10px * var(--ui-scale))",
               fontWeight: 700,
               color: "var(--text-dim)",
               textTransform: "uppercase",
@@ -207,7 +207,7 @@ function ResourceList({ pkg }: { pkg: PluginPackageInfo }) {
               <div key={`${resource.kind}:${resource.path}`} style={{ minWidth: 0 }}>
                 <div
                   style={{
-                    fontSize: 12,
+                    fontSize: "calc(12px * var(--ui-scale))",
                     color: "var(--text)",
                     fontFamily: "var(--font-mono)",
                     overflow: "hidden",
@@ -220,7 +220,7 @@ function ResourceList({ pkg }: { pkg: PluginPackageInfo }) {
                 </div>
                 <div
                   style={{
-                    fontSize: 10,
+                    fontSize: "calc(10px * var(--ui-scale))",
                     color: "var(--text-dim)",
                     fontFamily: "var(--font-mono)",
                     overflow: "hidden",
@@ -365,7 +365,7 @@ function PackageDetail({
             {!pkg.disabled && pkg.filtered && (
               <span
                 style={{
-                  fontSize: 10,
+                  fontSize: "calc(10px * var(--ui-scale))",
                   padding: "1px 5px",
                   borderRadius: 3,
                   background: "rgba(245,158,11,0.12)",
@@ -378,7 +378,7 @@ function PackageDetail({
             <span
               style={{
                 fontFamily: "var(--font-mono)",
-                fontSize: 12,
+                fontSize: "calc(12px * var(--ui-scale))",
                 color: "var(--text)",
                 overflow: "hidden",
                 textOverflow: "ellipsis",
@@ -484,7 +484,7 @@ function PackageDetail({
             )}
           </div>
           {updateError && (
-            <span style={{ fontSize: 12, color: "var(--danger)" }}>{updateError}</span>
+            <span style={{ fontSize: "calc(12px * var(--ui-scale))", color: "var(--danger)" }}>{updateError}</span>
           )}
         </ConfigDetailGridRow>
         {/* The title is the source; npm:<name> already names the package. */}
@@ -515,12 +515,12 @@ function PackageDetail({
       )}
 
       {actionMessage && (
-        <div style={{ fontSize: 12, color: "var(--success)" }}>
+        <div style={{ fontSize: "calc(12px * var(--ui-scale))", color: "var(--success)" }}>
           {actionMessage}
         </div>
       )}
       {actionError && (
-        <div style={{ fontSize: 12, color: "var(--danger)", whiteSpace: "pre-wrap" }}>
+        <div style={{ fontSize: "calc(12px * var(--ui-scale))", color: "var(--danger)", whiteSpace: "pre-wrap" }}>
           {actionError}
         </div>
       )}
@@ -1030,7 +1030,7 @@ export function PluginsConfig({
 
         <ConfigFooter status={
             availableUpdateCount > 0 ? (
-              <span style={{ fontSize: 12, color: "var(--accent)" }}>
+              <span style={{ fontSize: "calc(12px * var(--ui-scale))", color: "var(--accent)" }}>
                 {availableUpdateCount}{" "}
                 {availableUpdateCount === 1 ? t("i18n.update") : t("i18n.updates")}
               </span>

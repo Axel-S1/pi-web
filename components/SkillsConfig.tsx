@@ -241,12 +241,12 @@ function SkillDetail({
         </ConfigDetailHeader>
         <div className="skill-detail-status-row">
           {!enabled && (
-            <span style={{ fontSize: 11, color: "var(--text-dim)" }}>
+            <span style={{ fontSize: "calc(11px * var(--ui-scale))", color: "var(--text-dim)" }}>
               {t("i18n.hiddenButInvocable")}
             </span>
           )}
           {saveError && (
-            <span style={{ fontSize: 12, color: "var(--danger)", overflowWrap: "anywhere" }}>
+            <span style={{ fontSize: "calc(12px * var(--ui-scale))", color: "var(--danger)", overflowWrap: "anywhere" }}>
               {saveError}
             </span>
           )}
@@ -321,7 +321,7 @@ function SkillDetail({
             )}
           </div>
           {updateError && (
-            <span style={{ fontSize: 12, color: "var(--danger)" }}>{updateError}</span>
+            <span style={{ fontSize: "calc(12px * var(--ui-scale))", color: "var(--danger)" }}>{updateError}</span>
           )}
         </ConfigField>
       )}
@@ -497,7 +497,7 @@ function AddSkillPanel({
             style={{
               flex: 1,
               padding: "7px 10px",
-              fontSize: 12,
+              fontSize: "calc(12px * var(--ui-scale))",
               background: "var(--bg-panel)",
               border: "1px solid var(--border)",
               borderRadius: 6,
@@ -516,11 +516,11 @@ function AddSkillPanel({
 
         {/* Errors */}
         {searchError && (
-          <div style={{ fontSize: 12, color: "var(--danger)" }}>{searchError}</div>
+          <div style={{ fontSize: "calc(12px * var(--ui-scale))", color: "var(--danger)" }}>{searchError}</div>
         )}
         {installError && (
           <div
-            style={{ fontSize: 12, color: "var(--danger)", wordBreak: "break-word" }}
+            style={{ fontSize: "calc(12px * var(--ui-scale))", color: "var(--danger)", wordBreak: "break-word" }}
           >
             {installError}
           </div>
@@ -554,7 +554,7 @@ function AddSkillPanel({
                   {/* skill name prominent */}
                   <div
                     style={{
-                      fontSize: 13,
+                      fontSize: "calc(13px * var(--ui-scale))",
                       fontWeight: 600,
                       color: "var(--text)",
                       marginBottom: 3,
@@ -574,7 +574,7 @@ function AddSkillPanel({
                     <span
                       style={{
                         fontFamily: "var(--font-mono)",
-                        fontSize: 11,
+                        fontSize: "calc(11px * var(--ui-scale))",
                         color: "var(--text-dim)",
                       }}
                     >
@@ -582,7 +582,7 @@ function AddSkillPanel({
                     </span>
                     <span
                       style={{
-                        fontSize: 12,
+                        fontSize: "calc(12px * var(--ui-scale))",
                         color: "var(--text-muted)",
                         fontWeight: 500,
                       }}
@@ -595,7 +595,7 @@ function AddSkillPanel({
                         target="_blank"
                         rel="noreferrer"
                         style={{
-                          fontSize: 12,
+                          fontSize: "calc(12px * var(--ui-scale))",
                           color: "var(--accent)",
                           textDecoration: "none",
                         }}
@@ -1072,7 +1072,7 @@ export function SkillsConfig({
             Object.values(updateStatuses).filter(
               (status) => status.state === "update-available",
             ).length > 0 && (
-              <span style={{ fontSize: 12, color: "var(--warning)" }}>
+              <span style={{ fontSize: "calc(12px * var(--ui-scale))", color: "var(--warning)" }}>
                 {
                   Object.values(updateStatuses).filter(
                     (status) => status.state === "update-available",

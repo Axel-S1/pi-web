@@ -304,7 +304,7 @@ function GitStatusBadge({ status, t }: { status: GitFileStatus; t: Translate }) 
         justifyContent: "center",
         color: GIT_STATUS_COLORS[status.status],
         fontFamily: "var(--font-mono)",
-        fontSize: 11,
+        fontSize: "calc(11px * var(--ui-scale))",
         fontWeight: 600,
       }}
     >
@@ -587,7 +587,7 @@ export function TreeNode({
         <span
           data-hidden-reason={hidden}
           style={{
-            fontSize: 12,
+            fontSize: "calc(12px * var(--ui-scale))",
             color: hidden ? "var(--text-muted)" : "var(--text)",
             opacity: hidden ? HIDDEN_ENTRY_OPACITY : 1,
             overflow: "hidden",
@@ -692,7 +692,7 @@ export function TreeNode({
             flexDirection: "column",
             alignItems: "flex-start",
             gap: 4,
-            fontSize: 11,
+            fontSize: "calc(11px * var(--ui-scale))",
             color: "var(--text-dim)",
           }}
         >
@@ -714,7 +714,7 @@ export function TreeNode({
               color: "var(--accent)",
               cursor: allowingLink ? "default" : "pointer",
               opacity: allowingLink ? 0.6 : 1,
-              fontSize: 11,
+              fontSize: "calc(11px * var(--ui-scale))",
               fontWeight: 600,
               whiteSpace: "nowrap",
             }}
@@ -752,12 +752,12 @@ export function TreeNode({
             />
           ))}
           {children.length === 0 && loaded && !loadError && (
-            <div style={{ paddingLeft: 8 + (depth + 1) * 14, fontSize: 11, color: "var(--text-dim)", height: "var(--row-height-compact)", display: "flex", alignItems: "center" }}>
+            <div style={{ paddingLeft: 8 + (depth + 1) * 14, fontSize: "calc(11px * var(--ui-scale))", color: "var(--text-dim)", height: "var(--row-height-compact)", display: "flex", alignItems: "center" }}>
               empty
             </div>
           )}
           {loadError && (
-            <div role="alert" style={{ paddingLeft: 8 + (depth + 1) * 14, paddingRight: 8, paddingTop: 3, paddingBottom: 3, fontSize: 11, color: "var(--danger)", wordBreak: "break-word" }}>
+            <div role="alert" style={{ paddingLeft: 8 + (depth + 1) * 14, paddingRight: 8, paddingTop: 3, paddingBottom: 3, fontSize: "calc(11px * var(--ui-scale))", color: "var(--danger)", wordBreak: "break-word" }}>
               {loadError}
             </div>
           )}
@@ -820,7 +820,7 @@ function ChangeRow({
       <span
         title={status.filePath}
         style={{
-          fontSize: 12,
+          fontSize: "calc(12px * var(--ui-scale))",
           color: "var(--text)",
           display: "flex",
           alignItems: "center",
@@ -914,7 +914,7 @@ function ChangesFolderRow({
       </span>
       <span
         style={{
-          fontSize: 12,
+          fontSize: "calc(12px * var(--ui-scale))",
           color: "var(--text)",
           overflow: "hidden",
           textOverflow: "ellipsis",
@@ -1726,7 +1726,7 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
                   <path d="M5 20h14" />
                 </svg>
               )}
-              {uploadPhase === "uploading" && <span style={{ fontSize: 10 }}>{uploadProgress}%</span>}
+              {uploadPhase === "uploading" && <span style={{ fontSize: "calc(10px * var(--ui-scale))" }}>{uploadProgress}%</span>}
             </div>
             {uploadPhase === "uploading" && (
               <div style={{ height: 3, marginTop: 4, overflow: "hidden", borderRadius: 2, background: "var(--border)" }}>
@@ -1758,7 +1758,7 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
             }}
             placeholder={t("sidebar.searchFilesPlaceholder")}
             aria-label={t("sidebar.searchFiles")}
-            style={{ width: "100%", boxSizing: "border-box", padding: "6px 24px", border: "1px solid var(--border)", borderRadius: 8, outline: "none", background: "var(--bg)", color: "var(--text)", fontFamily: "var(--font-mono)", fontSize: 11 }}
+            style={{ width: "100%", boxSizing: "border-box", padding: "6px 24px", border: "1px solid var(--border)", borderRadius: 8, outline: "none", background: "var(--bg)", color: "var(--text)", fontFamily: "var(--font-mono)", fontSize: "calc(11px * var(--ui-scale))" }}
           />
           {searchQuery && (
             <button
@@ -1778,9 +1778,9 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
         </div>
         {hasSearchQuery && (
           <div style={{ paddingTop: 3 }}>
-            {searchLoading && <div role="status" style={{ padding: "6px 2px", fontSize: 10, color: "var(--text-dim)" }}>{t("sidebar.searchingFiles")}</div>}
-            {!searchLoading && searchError && <div role="alert" style={{ padding: "6px 2px", fontSize: 10, color: "var(--danger)" }}>{t("i18n.networkError")}</div>}
-            {!searchLoading && !searchError && searchPaths.length === 0 && <div style={{ padding: "6px 2px", fontSize: 10, color: "var(--text-dim)" }}>{t("sidebar.noMatchingFiles")}</div>}
+            {searchLoading && <div role="status" style={{ padding: "6px 2px", fontSize: "calc(10px * var(--ui-scale))", color: "var(--text-dim)" }}>{t("sidebar.searchingFiles")}</div>}
+            {!searchLoading && searchError && <div role="alert" style={{ padding: "6px 2px", fontSize: "calc(10px * var(--ui-scale))", color: "var(--danger)" }}>{t("i18n.networkError")}</div>}
+            {!searchLoading && !searchError && searchPaths.length === 0 && <div style={{ padding: "6px 2px", fontSize: "calc(10px * var(--ui-scale))", color: "var(--text-dim)" }}>{t("sidebar.noMatchingFiles")}</div>}
             {!searchLoading && !searchError && searchPaths.length > 0 && (
               <div>
                 {searchRoots.map((node) => (
@@ -1823,7 +1823,7 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
               additions: gitLineStats.additions,
               deletions: gitLineStats.deletions,
             })}
-            style={{ display: "flex", alignItems: "center", gap: 6, height: "var(--row-height-compact)", padding: "0 8px 0 10px", fontSize: 12 }}
+            style={{ display: "flex", alignItems: "center", gap: 6, height: "var(--row-height-compact)", padding: "0 8px 0 10px", fontSize: "calc(12px * var(--ui-scale))" }}
           >
             <span style={{ color: "var(--text-dim)" }}>
               {t("files.changedCount", { count: gitFiles.length })}
@@ -1872,9 +1872,9 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
       {(changesCollapsed || gitFiles.length === 0) && (!fileSearchOpen || !hasSearchQuery) && (
         <div style={{ padding: "2px 4px" }}>
           {loading ? (
-            <div style={{ padding: "8px 12px", fontSize: 11, color: "var(--text-dim)" }}>{t("files.loading")}</div>
+            <div style={{ padding: "8px 12px", fontSize: "calc(11px * var(--ui-scale))", color: "var(--text-dim)" }}>{t("files.loading")}</div>
           ) : error ? (
-            <div style={{ padding: "8px 12px", fontSize: 11, color: "var(--danger)" }}>{error}</div>
+            <div style={{ padding: "8px 12px", fontSize: "calc(11px * var(--ui-scale))", color: "var(--danger)" }}>{error}</div>
           ) : (
             <NewFolderRow directory={cwd} depth={0} />
           )}
@@ -1902,7 +1902,7 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
             ))
           )}
           {!loading && !error && roots.length === 0 && (
-            <div style={{ padding: "8px 12px", fontSize: 11, color: "var(--text-dim)" }}>
+            <div style={{ padding: "8px 12px", fontSize: "calc(11px * var(--ui-scale))", color: "var(--text-dim)" }}>
               {t("files.noFiles")}
             </div>
           )}
@@ -1929,7 +1929,7 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
             padding: "6px 8px",
             borderTop: "1px solid var(--border)",
             background: "var(--bg-panel)",
-            fontSize: 11,
+            fontSize: "calc(11px * var(--ui-scale))",
             color: "var(--accent)",
             userSelect: "none",
             pointerEvents: "none",

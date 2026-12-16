@@ -174,7 +174,7 @@ function Chip({ label, title, current, tabStop, icon, running, onFocus, onClick 
         border: `1px solid ${current ? "var(--accent)" : "var(--border)"}`,
         borderRadius: 12,
         background: current ? "var(--bg-selected)" : undefined,
-        fontSize: 11,
+        fontSize: "calc(11px * var(--ui-scale))",
         fontWeight: current ? 600 : 500,
         whiteSpace: "nowrap",
       }}

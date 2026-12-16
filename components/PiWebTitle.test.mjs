@@ -78,24 +78,28 @@ test("the brand is a button named for what its click shows, with the brand's tex
   assert.match(label, /\{app\}[\s\S]*\{pi\}/);
 });
 
-test("the brand's text sits in the chevron column and is never cut", async () => {
+test("the brand's text sits in the tree's text column and is never cut", async () => {
   const brand = rule(".sidebar-brand");
-  // Its text in the chevron column: the tree's 6px inset and a toggle's 5px.
+  const logo = rule(".sidebar-logo");
+  // Its text in the tree's 26px column: the logo's 7px inset and 18px width,
+  // then the name's own 1px.
+  const [logoInset] = logo.match(/margin: 0 0 0 (\d+)px;/).slice(1).map(Number);
+  const [logoWidth] = logo.match(/width: (\d+)px;/).slice(1).map(Number);
   const [marginLeft] = brand.match(/margin: 0 0 0 (\d+)px;/).slice(1).map(Number);
-  const [paddingLeft] = brand.match(/padding: \d+px (\d+)px;/).slice(1).map(Number);
-  assert.equal(marginLeft + paddingLeft, 6 + 5);
+  assert.equal(logoInset + logoWidth + marginLeft, 26);
 
-  // At the sidebar's minimum (its line off), beside New's +, the search and
-  // Sort by date (36px cells each), "Pi Web" fits in its 15px code type
-  // (0.6em a character). The versions, in the 11px of data-fit 2, need
+  // At the sidebar's minimum (its line off), beside the search and Sort by
+  // date (36px cells each), "Pi Web" fits in its 15px code type (0.6em a
+  // character). The versions, in the 11px of data-fit 2, need
   // VERSIONS_FIT_WIDTH: narrower, they push Sort by date past the edge for
-  // the 3 s they show.
+  // the 3 s they show. The name's padding is computed, so it costs nothing
+  // here: its box is what stands beside the cells.
   assert.match(brand, /(?:^|\s)font-family: var\(--font-mono\);/);
   assert.match(brand, /(?:^|\s)font-size: 15px;/);
   assert.match(css, /\.sidebar-header\[data-fit="2"\] \.sidebar-brand \{\s*font-size: 11px;\s*\}/);
-  const cells = 3 * 36;
+  const cells = 2 * 36;
   const VERSIONS_FIT_WIDTH = 217;
-  const box = (text, fontSize) => marginLeft + 2 * paddingLeft + text.length * 0.6 * fontSize;
+  const box = (text, fontSize) => logoInset + logoWidth + marginLeft + 2 * 4 + text.length * 0.6 * fontSize;
   assert.ok(box(BRAND_TEXT, 15) <= SIDEBAR_MIN_WIDTH - 1 - cells, "the brand at 15px");
   const piPackage = JSON.parse(await readFile(new URL("../node_modules/@earendil-works/pi-coding-agent/package.json", import.meta.url), "utf8"));
   // Today's versions, with room for a longer one.

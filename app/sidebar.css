@@ -1089,21 +1089,30 @@ a.session-tree-main {
   }
 }
 
-/* One toolbar row in the cells of the chat's top bar beside it (AppShell):
-   36px with its line, as that bar is, so the two read as one bar. Each cell is divided on its
-   right; the search cell's right is the sidebar's own edge. */
+/* The panel's head: two rows (TARGET-LAYOUT.md phase 2). The top row holds
+   what the chat's bar beside it holds in its cells (36px with its line, so
+   the two read as one bar): the brand or the two tabs, then the search of
+   the tab in view and Sort by date. Below it, New Session across the panel's
+   whole width, a raised button whatever the sidebar's width: it is the head's
+   one action, and it never depends on a label fitting beside three cells. */
 .sidebar-header {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  border-bottom: 1px solid var(--border);
+}
+
+.sidebar-toprow {
   display: flex;
   flex: none;
   align-items: stretch;
   height: var(--top-bar-height);
   box-sizing: border-box;
-  border-bottom: 1px solid var(--border);
 }
 
 /* The tablist itself holds only the two tabs (ARIA allows nothing else in it).
    It takes the row's free space, shared by the two tabs as equal cells, so
-   no empty cell is left between the last tab and New. */
+   no empty cell is left between the last tab and the search. */
 .sidebar-tabs-list {
   display: flex;
   flex: 1 0 auto;
@@ -1122,7 +1131,6 @@ a.session-tree-main {
 /* The chat bar's cells: a 2px line on top that takes the accent when the
    cell is the one chosen (a tab, the open search). */
 .sidebar-tab,
-.sidebar-new-button,
 .sidebar-search-toggle {
   display: flex;
   flex: none;
@@ -1140,27 +1148,8 @@ a.session-tree-main {
   cursor: pointer;
 }
 
-.sidebar-tab,
-.sidebar-new-button {
+.sidebar-tab {
   border-right: 1px solid var(--border);
-}
-
-/* After the brand, New closes its own left side, so New and the search read
-   as two cells, as the chat bar's right-end cell does: the brand is no
-   cell. Its -1px margin keeps New's footprint (and so the fit levels) what
-   it is without the line. */
-.sidebar-new-button {
-  margin-left: -1px;
-  border-left: 1px solid var(--border);
-}
-
-/* In the tabs layout the tabs fill the row up to New, and the last tab's
-   right line is New's left side. A second line laid over it does not stay
-   on it: at a page zoom other than 100% the two snap to different device
-   pixels, and the line reads thicker than the others. */
-.sidebar-tabs-list ~ .sidebar-new-button {
-  margin-left: 0;
-  border-left: 0;
 }
 
 .sidebar-tab-icon {
@@ -1169,7 +1158,6 @@ a.session-tree-main {
 }
 
 .sidebar-tab:hover,
-.sidebar-new-button:not(:disabled):hover,
 .sidebar-search-toggle:hover {
   background: var(--bg-hover);
   color: var(--text);
@@ -1199,19 +1187,29 @@ a.session-tree-main {
 
 /* With the files below the sessions there is no tab to choose: the brand
    stands where the tabs were (PiWebTitle), the panel's typographic anchor,
-   as on the old sidebar. Not a cell: no box, no line on its right; its text
-   in the chevron column (6px in plus a header toggle's 5px). A click shows
-   the versions in the accent for a few seconds. Never cut: New's label
-   gives way first, and on a row too narrow for the versions they take the
-   sidebar's meta size (data-fit 2, which only they reach: "Pi Web" fits
-   beside the three cells at the sidebar's 180px minimum; at 11px the
-   versions need 217px, and narrower they push Sort by date past the edge
-   for the few seconds they show). */
+   as on the old sidebar. The app's own icon leads it, as the mock does, and
+   the name's text still starts in the tree's text column (26px: the logo's
+   7px inset, its 18px, the name's 1px). A click shows the versions in the
+   accent for a few seconds. Never cut: on a row too narrow for the versions
+   they take the sidebar's meta size (data-fit 2). */
+/* The app's icon as the name's leading mark: a span with the icon as its
+   background, not an <img>, so the server render carries no preload link and
+   the sidebar's markup stays the plain one its first-render contract pins. */
+.sidebar-logo {
+  flex: none;
+  align-self: center;
+  width: 18px;
+  height: 18px;
+  margin: 0 0 0 7px;
+  border-radius: 5px;
+  background: url(/icons/icon-192.png) center / 18px 18px no-repeat;
+}
+
 .sidebar-brand {
   flex: none;
   align-self: center;
   min-width: 6ch;
-  margin: 0 0 0 7px;
+  margin: 0 0 0 1px;
   padding: 2px 4px;
   border: 0;
   border-radius: 6px;
@@ -1245,8 +1243,49 @@ a.session-tree-main {
   min-width: 0;
 }
 
+/* New Session: the head's one raised surface, the whole width inside the
+   panel's 8px, its own line and the radius the cards share. Its box is the
+   top row's height less 6px, so the head stays in the bar's rhythm. */
+.sidebar-newrow {
+  display: flex;
+  flex: none;
+  padding: 6px 8px 8px;
+}
+
 .sidebar-new-button {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: calc(var(--top-bar-height) - 6px);
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-selected);
+  color: var(--text);
+  font-size: 12px;
   font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sidebar-new-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-new-button:not(:disabled):hover {
+  background: var(--bg-hover);
+  border-color: color-mix(in srgb, var(--text-dim) 55%, var(--border));
+}
+
+.sidebar-new-button:disabled {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: not-allowed;
 }
 
 .sidebar-search-toggle {
@@ -1260,21 +1299,10 @@ a.session-tree-main {
   border-left: 1px solid var(--border);
 }
 
-.sidebar-new-button:disabled {
-  color: var(--text-dim);
-  cursor: not-allowed;
-}
-
 /* Where the labels do not fit (useHeaderFit measures them: their widths
-   change with the language): New keeps its + (data-fit 1), then the tabs
-   their icons, or the brand's versions take a smaller type (2). A hidden
-   label is still each one's name. */
-.sidebar-header[data-fit="1"] .sidebar-new-button,
-.sidebar-header[data-fit="2"] .sidebar-new-button {
-  width: var(--top-bar-height);
-  padding: 0;
-}
-
+   change with the language): the tabs keep their icons alone, and the
+   brand's versions take a smaller type (2). A hidden label is still its
+   name. New Session keeps its label on its own row. */
 .sidebar-header[data-fit="2"] .sidebar-tab {
   padding: 0 11px;
 }
@@ -1283,8 +1311,6 @@ a.session-tree-main {
   font-size: 11px;
 }
 
-.sidebar-header[data-fit="1"] .sidebar-new-label,
-.sidebar-header[data-fit="2"] .sidebar-new-label,
 .sidebar-header[data-fit="2"] .sidebar-tab-label {
   position: absolute;
   width: 1px;

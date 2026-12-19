@@ -22,6 +22,8 @@ import { SettingsSectionIcon } from "./SettingsSectionIcon";
 import type { ProjectTrustFailure } from "./ProjectTrustDialog";
 import { BranchNavigator, hasSessionBranches } from "./BranchNavigator";
 import { AgentMiniStrip } from "./AgentMiniStrip";
+import { StartPanel } from "./StartPanel";
+import { useChangesCount } from "@/hooks/useChangesCount";
 import { AgentSessionPanel, sessionTitle } from "./AgentSessionPanel";
 import type { NavCard } from "./SessionSidebar";
 import { SessionChatPanel } from "./SessionChatPanel";
@@ -112,7 +114,11 @@ const AGENT_PANEL_WIDTH = 420;
 const READ_ONLY_TOOL_NAMES = new Set(PRESET_READ_ONLY);
 const TOOL_END_REFRESH_MS = 1000;
 
-/** Panel tab id of the last sub-agent tab, or null when there is none. */
+// The right panel's start page is a tab like a browser's new-tab page: a cell in
+// the strip that is never a file, terminal, agent or extension, and that cannot
+// collide with one because every other id has a kind prefix.
+const START_PANEL_TAB_ID = "start";
+
 const NO_LONG_LIVED_UI_TABS: readonly LongLivedUiTabInfo[] = [];
 const noLongLivedUiTabs = () => NO_LONG_LIVED_UI_TABS;
 const subscribeNowhere = () => () => {};
@@ -272,6 +278,7 @@ export function AppShell() {
     setSearchTarget((current) => current === target ? null : current);
   }, []);
   const [explorerRefreshKey, setExplorerRefreshKey] = useState(0);
+  const [startPanelError, setStartPanelError] = useState<string | null>(null);
   const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
   // The plain Settings button opens a phone's Settings on its list of sections; shortcuts open theirs.
   const [settingsOpenAtHome, setSettingsOpenAtHome] = useState(false);
@@ -641,6 +648,19 @@ export function AppShell() {
   const panelTabIdsKey = JSON.stringify(panelTabs.map((tab) => tab.id));
   // The strip's tabs in the order it shows them: a closed shown tab gives way to the last one left.
   const panelStripIds = useMemo(() => JSON.parse(panelTabIdsKey) as string[], [panelTabIdsKey]);
+  // The start page is the strip's first tab: selected by default, and what the
+  // panel falls back to once its last other tab closes.
+  const startPanelActive = activeFileTabId === START_PANEL_TAB_ID;
+  const startPanelShown = startPanelActive || panelTabs.length === 0;
+  const handleShowStartPanel = useCallback(() => {
+    setActiveFileTabId(START_PANEL_TAB_ID);
+    setRightPanelOpen(true);
+  }, []);
+  // A panel with nothing selected shows the start page, not a blank body: the
+  // page is the first tab, so the strip's active cell matches the body.
+  useEffect(() => {
+    if (activeFileTabId === null && terminalsRestored) setActiveFileTabId(START_PANEL_TAB_ID);
+  }, [activeFileTabId, terminalsRestored]);
   useEffect(() => {
     const open = new Set(panelStripIds);
     setPanelTabOrder((order) => order.every((id) => open.has(id)) ? order : order.filter((id) => open.has(id)));
@@ -1355,7 +1375,7 @@ export function AppShell() {
       const closing = fileTabs.filter((tab) => !remaining.includes(tab)).map((tab) => tab.id);
       const next = panelTabAfterClosing(panelStripIds, closing);
       setFileTabs(remaining);
-      setActiveFileTabId((id) => (id && closing.includes(id) ? next : id));
+      setActiveFileTabId((id) => (id && closing.includes(id) ? next ?? START_PANEL_TAB_ID : id));
       if (!next) setRightPanelOpen(false);
     }
     for (const [key, workspace] of fileWorkspaceStatesRef.current) {
@@ -1464,6 +1484,40 @@ export function AppShell() {
     return null;
   }, [handleSideSession, isMobile, translate]);
 
+  // The right panel's start page (components/StartPanel.tsx). Its cards are
+  // entry points: each one calls what the sidebar's own key calls.
+  const startPanelCwd = newSessionCwd ?? activeCwd ?? selectedSession?.cwd ?? null;
+  const startPanelChanges = useChangesCount(startPanelCwd, explorerRefreshKey, rightPanelOpen && startPanelShown);
+  const startPanelFamilyRoot = activeSessionFamily?.root ?? null;
+  const startPanelRootHasTurn = (startPanelFamilyRoot?.messageCount ?? 0) > 0;
+  const handleStartCardSideChat = useCallback(() => {
+    if (!startPanelFamilyRoot) return;
+    setStartPanelError(null);
+    void handleNewSideChat(startPanelFamilyRoot.id).then((error) => {
+      if (error) setStartPanelError(error);
+    });
+  }, [handleNewSideChat, startPanelFamilyRoot]);
+  const handleStartCardFiles = useCallback(() => {
+    const cwd = startPanelCwd;
+    if (cwd === null) return;
+    // The Files view lives in the sidebar; a phone covers the page with the
+    // panel, so there the sidebar is what has to show.
+    if (isMobile) setActiveTopPanel(null);
+    sidebarControlRef.current?.showFiles(cwd, isMobile ? undefined : "project-button");
+  }, [isMobile, startPanelCwd]);
+  const handleStartCardChanges = useCallback(() => {
+    const cwd = startPanelCwd;
+    if (cwd === null) return;
+    if (isMobile) setActiveTopPanel(null);
+    sidebarControlRef.current?.showChanges(cwd);
+  }, [isMobile, startPanelCwd]);
+  const handleStartCardTerminal = useCallback(() => {
+    const cwd = startPanelCwd;
+    if (cwd === null) return;
+    handleNewTerminal(cwd);
+    setRightPanelOpen(true);
+  }, [handleNewTerminal, startPanelCwd]);
+
   // A side chat's first prompt names it: read the name when a run in an open tab starts or ends.
   const runningSideTabs = agentTabs.filter((tab) => tab.side && runningSessionIds.has(tab.sessionId)).map((tab) => tab.sessionId).join();
   useEffect(() => {
@@ -1474,7 +1528,7 @@ export function AppShell() {
     const replacement = tab.closing === "restart" ? newTerminalTab(tab.cwd, tab.n) : null;
     const next = panelTabAfterClosing(panelStripIds, [tab.id], replacement?.id);
     setTerminalTabs((tabs) => tabs.flatMap((item) => item.id !== tab.id ? [item] : replacement ? [replacement] : []));
-    setActiveFileTabId((current) => current !== tab.id ? current : next);
+    setActiveFileTabId((current) => current !== tab.id ? current : next ?? START_PANEL_TAB_ID);
     if (!next) setRightPanelOpen(false);
   };
 
@@ -1506,7 +1560,7 @@ export function AppShell() {
     if (closed.length === 0) return;
     // The strip no longer has the closed UIs' tabs.
     const next = panelTabAfterClosing(panelStripIds, closed);
-    setActiveFileTabId((current) => current && closed.includes(current) ? next : current);
+    setActiveFileTabId((current) => current && closed.includes(current) ? next ?? START_PANEL_TAB_ID : current);
     if (!next) setRightPanelOpen(false);
   }, [longLivedTabIds, isMobile, panelStripIds]);
 
@@ -1536,7 +1590,7 @@ export function AppShell() {
     } else {
       setFileTabs((tabs) => tabs.filter((tab) => tab.id !== tabId));
     }
-    setActiveFileTabId((cur) => (cur === tabId ? next : cur));
+    setActiveFileTabId((cur) => (cur === tabId ? next ?? START_PANEL_TAB_ID : cur));
     if (!next) setRightPanelOpen(false);
   }, [terminalTabs, longLivedUiFeed, panelStripIds, fileTabs, translate]);
 
@@ -1696,7 +1750,6 @@ export function AppShell() {
     if (cwd === projectTrustCwd) setProjectTrust(status);
   }, [projectTrustCwd]);
 
-  const activeFileTab = fileTabs.find((tab) => tab.id === activeFileTabId) ?? null;
   // Subagent work tabs: like files, only the active one is mounted.
   const activeAgentTab = agentTabs.find((tab) => `agent:${tab.sessionId}` === activeFileTabId) ?? null;
   const activeLongLivedTab = longLivedTabs.find((tab) => tab.id === activeFileTabId) ?? null;
@@ -2838,7 +2891,9 @@ export function AppShell() {
           background: "var(--bg)",
         } as React.CSSProperties}
       >
-        {/* Right panel tab bar */}
+        {/* Right panel tab bar: the strip with its header buttons, and the
+            start page's cell after the tabs, so a panel whose tabs all closed
+            still has a way back to it. */}
         <div style={{
           display: "flex",
           alignItems: "center",
@@ -2855,6 +2910,9 @@ export function AppShell() {
               onSelectTab={setActiveFileTabId}
               onCloseTab={handleCloseFileTab}
               onReorderTab={(source, target, after) => setPanelTabOrder(movePanelTab(panelTabs.map((tab) => tab.id), source, target, after))}
+              addLabel={translate("files.startHint")}
+              addPressed={startPanelActive}
+              onAdd={handleShowStartPanel}
             />
           </div>
           <button
@@ -2928,10 +2986,17 @@ export function AppShell() {
               </div>
             );
           })}
-          {!activeFileTab?.filePath && !terminalTabs.some((tab) => tab.id === activeFileTabId) && !activeAgentTab && !activeLongLivedTab && (
-            <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-dim)", fontSize: "calc(12px * var(--ui-scale))" }}>
-               {translate("files.noneOpen")}
-            </div>
+          {startPanelShown && (
+            <StartPanel
+              cwd={startPanelCwd}
+              changesCount={startPanelChanges.cwd === startPanelCwd ? startPanelChanges.count : 0}
+              canStartSideChat={startPanelRootHasTurn}
+              error={startPanelError}
+              onOpenFiles={handleStartCardFiles}
+              onOpenChanges={handleStartCardChanges}
+              onNewTerminal={handleStartCardTerminal}
+              onNewSideChat={handleStartCardSideChat}
+            />
           )}
           {terminalTabs.map((tab) => (
             <div key={tab.id} hidden={tab.id !== activeFileTabId} style={{ width: "100%", height: "100%" }}>

@@ -490,10 +490,10 @@ export const enMessages = {
   "workspace.newSessionContext": "New session location",
   "workspace.project": "Project",
   "files.hidePanel": "Hide file panel",
+  "files.startHint": "Start",
   "files.expandPanel": "Expand file panel",
   "files.restorePanelWidth": "Restore file panel width",
   "files.showPanel": "Show file panel",
-  "files.noneOpen": "No file open",
   "layout.resizeSidebar": "Resize sidebar",
   "layout.resizeFilePanel": "Resize file panel",
   "layout.resizeHint": "Drag to resize. Double-click or press Enter to reset.",
@@ -1892,6 +1892,18 @@ export const enMessages = {
   "i18n.taskFinished": "Task finished.",
   "i18n.attentionNeeded": "Pi needs your attention",
   "i18n.extensionInputNeeded": "An extension is waiting for your input.",
+
+  // Right panel's start page.
+  "start.files": "Files",
+  "start.filesDesc": "Browse and edit this folder",
+  "start.changes": "Changes",
+  "start.changesDesc": "{count} changed files",
+  "start.changesNone": "No changes",
+  "start.terminal": "Terminal",
+  "start.terminalDesc": "A shell in this folder",
+  "start.sideChat": "Side chat",
+  "start.sideChatDesc": "Ask without touching the main thread",
+  "start.sideChatNeedsTurn": "Send a message first",
 } satisfies Record<string, string>;
 
 /** English is the only locale pack. `enLocale` is kept as a thin shim for

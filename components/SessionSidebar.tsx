@@ -333,6 +333,14 @@ export interface SessionSidebarControl {
   /** Opens a listed session as picking it from the list does (a side chat as
    *  its parent's tab, as a search hit opens it); false when it is not listed. */
   openSession(sessionId: string): boolean;
+  /**
+   * The Files view (or its section below the sessions) on `cwd`'s project,
+   * opened if folded — the start page's Files card. `focus` is what the card
+   * leaves focused; omitted, none is moved.
+   */
+  showFiles(cwd: string, focus?: "project-button" | "project-list" | "file-search"): void;
+  /** The Files view on `cwd`'s project with its changes unfolded. */
+  showChanges(cwd: string): void;
 }
 
 interface ProjectSelection {
@@ -1295,10 +1303,19 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
 
   const startNewSessionRef = useRef<() => boolean>(() => false);
 
+  // The start page's two file cards name the folder they act on: the view
+  // follows the project that folder belongs to, as "Open in Files" does.
+  const filesControlRef = useRef<{
+    showFiles: SessionSidebarControl["showFiles"];
+    showChanges: SessionSidebarControl["showChanges"];
+  }>({ showFiles: () => {}, showChanges: () => {} });
+
   useImperativeHandle(controlRef, () => ({
     startNewSessionIn: (target) => startNewSessionInRef.current(target),
     startNewSession: () => startNewSessionRef.current(),
     openSession: (sessionId) => openSessionRef.current(sessionId),
+    showFiles: (cwd, focus) => filesControlRef.current.showFiles(cwd, focus),
+    showChanges: (cwd) => filesControlRef.current.showChanges(cwd),
     openFolderForNewSession,
     openDefaultDirectoryForNewSession,
     refreshWorktrees: reloadWorktrees,
@@ -2390,6 +2407,35 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
   const openProjectInFiles = (project: SidebarProject) => {
     if (!project.current) setSelectedCwd(project.root);
     revealFiles("project-button");
+  };
+
+  // A folder named from outside the sidebar is a project only when the sidebar
+  // groups one at that root: it switches to it, as choosing it in the files'
+  // project list does. Any other folder (one no session there has opened yet)
+  // leaves the view where it is.
+  const followProject = useCallback((cwd: string): boolean => {
+    if (cwd === (selectedCwd ?? selectedCwdProp ?? null)) return true;
+    const project = model.projects.find((item) => item.root === cwd);
+    if (!project) return false;
+    if (!project.current) setSelectedCwd(project.root);
+    return true;
+  }, [model.projects, selectedCwd, selectedCwdProp]);
+
+  // The start page's files cards (AppShell's control ref). A folder is not a
+  // project: only one the sidebar groups switches it, and the view follows
+  // that project's own cwd.
+  filesControlRef.current = {
+    showFiles: (cwd, focus) => {
+      if (!followProject(cwd)) return;
+      revealFiles(focus ?? "project-button");
+    },
+    showChanges: (cwd) => {
+      if (!followProject(cwd)) return;
+      revealFiles("project-button");
+      // The changes key's own rule: a folded section opens on the changes.
+      if (stacked && filesCollapsedRef.current) setFilesSectionCollapsed(false);
+      setChangesCollapsed(false);
+    },
   };
 
   const openProjectInNewTab = (project: SidebarProject) => {

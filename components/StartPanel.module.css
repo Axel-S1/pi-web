@@ -1,0 +1,123 @@
+/* The right panel's start page: a centred, scrollable card grid.
+   Every value is an app token; the geometry follows dsh-better-sidebar's
+   start page (56px cards, 12px gaps). */
+.root {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: calc(24px * var(--ui-scale));
+  overflow-y: auto;
+}
+
+.content {
+  width: 100%;
+  max-width: calc(620px * var(--ui-scale));
+  margin-inline: auto;
+}
+
+/* auto-fit: two columns wherever the panel is normally sized, one when it is
+   dragged narrow. The content's own max-width keeps the cards from stretching
+   on a full-width panel. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(240px * var(--ui-scale)), 1fr));
+  gap: calc(12px * var(--ui-scale));
+  align-items: stretch;
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  min-height: calc(56px * var(--ui-scale));
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: calc(12px * var(--ui-scale));
+  background: var(--bg-panel);
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.card:hover {
+  background: var(--bg-hover);
+  border-color: color-mix(in srgb, var(--text-muted) 55%, transparent);
+}
+
+.cardMain {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: calc(12px * var(--ui-scale));
+  min-width: 0;
+  padding: calc(12px * var(--ui-scale)) calc(16px * var(--ui-scale));
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cardMain:disabled {
+  color: var(--text-dim);
+  cursor: default;
+}
+
+.cardMain:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cardIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: calc(22px * var(--ui-scale));
+  height: calc(22px * var(--ui-scale));
+  color: var(--text-muted);
+}
+
+.cardMain:disabled .cardIcon {
+  color: var(--text-dim);
+}
+
+.cardText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cardTitle {
+  overflow: hidden;
+  font-size: calc(14px * var(--ui-scale));
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardDesc {
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: calc(12px * var(--ui-scale));
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.error {
+  margin: calc(12px * var(--ui-scale)) 0 0;
+  color: var(--danger);
+  font-size: calc(12px * var(--ui-scale));
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+}

@@ -30,9 +30,13 @@ interface Props {
   onSelectTab: (id: string) => void;
   onCloseTab: (id: string) => void;
   onReorderTab?: (source: string, target: string, after: boolean) => void;
+  /** A strip that always shows (the right panel): a cell that opens its start page, after the tabs. */
+  addLabel?: string;
+  addPressed?: boolean;
+  onAdd?: () => void;
 }
 
-export function TabBar({ tabs, activeTabId, onSelectTab, onCloseTab, onReorderTab }: Props) {
+export function TabBar({ tabs, activeTabId, onSelectTab, onCloseTab, onReorderTab, addLabel, addPressed, onAdd }: Props) {
   const { t } = useI18n();
   const [hoveredClose, setHoveredClose] = useState<string | null>(null);
   // The strip has no scrollbar (globals.css): a vertical wheel scrolls it
@@ -199,6 +203,34 @@ export function TabBar({ tabs, activeTabId, onSelectTab, onCloseTab, onReorderTa
           </div>
         );
       })}
+      {onAdd && addLabel ? (
+        <button
+          type="button"
+          onClick={onAdd}
+          aria-label={addLabel}
+          title={addLabel}
+          aria-pressed={addPressed}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            width: 36,
+            flexShrink: 0,
+            // The tabs' border-right separates every cell; the last one has none.
+            border: "none",
+            borderRight: "1px solid var(--border)",
+            background: addPressed ? "var(--bg)" : "transparent",
+            color: addPressed ? "var(--text)" : "var(--text-dim)",
+            cursor: "pointer",
+            padding: 0,
+          }}
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+        </button>
+      ) : null}
     </div>
   );
 }

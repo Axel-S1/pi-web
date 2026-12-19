@@ -1217,6 +1217,16 @@ button.extension-widget-trigger:focus-visible {
   --row-button: calc(28px * var(--ui-scale));
   --row-height-compact: calc(28px * var(--ui-scale));
   --row-button-compact: calc(24px * var(--ui-scale));
+  /* The file tree's own geometry: one component draws the sidebar's column and
+     the right panel's tab, and the panel draws it larger. A row reads these,
+     not the app's sizes, so the panel is a 1.2 on four numbers rather than a
+     second copy of every pixel — and the touch query below stays the source of
+     the base height, which the panel multiplies. */
+  --tree-scale: var(--ui-scale);
+  --tree-icon: 14px;
+  --tree-indent: 14px;
+  --tree-row-height: var(--row-height-compact);
+  --tree-row-button: var(--row-button-compact);
   /* A session row's height: it carries two lines (title and time, then the
      snippet), so it is taller than the headers around it. */
   --row-height-session: calc(46px * var(--ui-scale));

@@ -2162,3 +2162,33 @@ a.session-tree-main {
   flex: 0 0 30px;
   height: 30px;
 }
+
+/* The panel's tree renders 120% of the sidebar's: it has the width for it, and
+   a tree a hovered column away is worth reading at a glance. One number, since
+   every row size reads a --tree-* token rather than the app's --ui-scale. The
+   indent and the icon follow, so a deep path and its file type stay in
+   proportion instead of the text alone growing. */
+.right-panel-explorer {
+  --tree-scale: calc(var(--ui-scale) * 1.2);
+  --tree-indent: calc(14px * 1.2);
+  --tree-icon: calc(14px * 1.2);
+  /* Multiplied, not re-drawn: a phone's taller rows are the touch query's, and
+     the panel is 120% of whatever the rows are there too. */
+  --tree-row-height: calc(var(--row-height-compact) * 1.2);
+  --tree-row-button: calc(var(--row-button-compact) * 1.2);
+}
+
+/* The panel's tree keeps Catppuccin's own colours. globals.css masks the icons
+   to one text tone so a sidebar column stays quiet; the panel is where a tree
+   has room to be scanned, and there the file type's hue is the point. The
+   icons are aria-hidden decorations, so the palette answers to legibility, not
+   to the contrast the status colours owe. */
+.right-panel-explorer .catppuccin-file-icon {
+  background: center / contain no-repeat var(--catppuccin-icon-light);
+  mask: none;
+  -webkit-mask: none;
+}
+
+html.dark .right-panel-explorer .catppuccin-file-icon {
+  background-image: var(--catppuccin-icon-dark);
+}

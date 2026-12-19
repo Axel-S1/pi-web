@@ -2,7 +2,8 @@ import type { CSSProperties } from "react";
 
 
 interface IconProps {
-  size?: number;
+  /** A pixel number, or any CSS length (the file tree's `--tree-icon` token). */
+  size?: number | string;
 }
 
 type CatppuccinIconName =
@@ -115,7 +116,7 @@ function getSpecialFileIcon(name: string): CatppuccinIconName | undefined {
   return undefined;
 }
 
-export function getFileIcon(name: string, size = 14): React.ReactNode {
+export function getFileIcon(name: string, size: number | string = 14): React.ReactNode {
   const lower = name.toLowerCase();
   const specialIcon = getSpecialFileIcon(lower);
   if (specialIcon) return <CatppuccinIcon name={specialIcon} size={size} />;

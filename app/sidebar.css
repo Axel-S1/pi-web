@@ -254,12 +254,39 @@
 .session-tree-main {
   display: flex;
   flex: 1;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
   min-width: 0;
   height: 100%;
   padding: 0;
   text-align: left;
+}
+
+/* A session row's two lines: the title (and its branch) with the time on the
+   right, then the first thing said. */
+.session-tree-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  width: 100%;
+}
+
+.session-tree-snippet {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: calc(11px * var(--ui-scale));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The selected row's line is worth reading; a dim muted gray on the accent
+   fill reads as a second-class hint. */
+.session-tree-session.is-selected .session-tree-snippet {
+  color: var(--text-muted);
 }
 
 /* A saved session's main control is a link (middle-click, Ctrl/Cmd-click open
@@ -752,6 +779,32 @@ a.session-tree-main {
   font-weight: 600;
   text-align: left;
   white-space: nowrap;
+}
+
+/* The header's two lines: the project's name, then the folder it stands for.
+   The name is the section's label, so it is set in caps and spaced; the path
+   stays mixed case (a path is read letter by letter, not as a word). */
+.session-tree-group-labels {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+}
+
+.session-tree-group-name {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.session-tree-group-path {
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: calc(10px * var(--ui-scale));
+  font-weight: 500;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  text-transform: none;
 }
 
 .session-tree-group.is-current .session-tree-group-toggle,
@@ -1555,6 +1608,58 @@ a.session-tree-main {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+}
+
+/* The archive's docked way in: one row, fixed to the panel's bottom, so a long
+   list never scrolls it away (it used to be the tree's last row). Its top
+   border is the line that closes the panel. */
+.sidebar-archive-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: var(--row-height);
+  margin: 0 6px;
+  padding: 0 6px 0 5px;
+  border: none;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: calc(11px * var(--ui-scale));
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.sidebar-archive-row:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.sidebar-archive-icon {
+  flex: none;
+  color: var(--text-dim);
+}
+
+.sidebar-archive-row:hover .sidebar-archive-icon {
+  color: var(--text-muted);
+}
+
+.sidebar-archive-row-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-archive-row-chevron {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-dim);
 }
 
 /* The files below the sessions: the sessions fill what the files leave and

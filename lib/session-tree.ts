@@ -1,4 +1,16 @@
 /**
+ * A trailing spacer is a gap with nothing under it: the list opens with one
+ * (on purpose, to hold the first header off the toolbar's line) and parts the
+ * groups from the footer, but the footer is the archive's row only now, so a
+ * list without one ends on a spacer where a row used to be. Drop those; the
+ * leading spacer stays.
+ */
+function dropTrailingSpacer(rows: SidebarRow[]): SidebarRow[] {
+  while (rows.length > 1 && rows[rows.length - 1].kind === "spacer") rows.pop();
+  return rows;
+}
+
+/**
  * Flat row model of the sidebar's session tree.
  *
  * Every project is a collapsible group of session families; pinned families
@@ -36,20 +48,22 @@ export type RecentSection = "today" | "yesterday" | "week" | "earlier";
 export const RECENT_SECTIONS: readonly RecentSection[] = ["today", "yesterday", "week", "earlier"];
 export type SidebarRowKind =
   | "pinned-header" | "session" | "pinned-more" | "group" | "group-more" | "group-empty"
-  | "recent-header" | "spacer" | "footer-open" | "footer-archived" | "archive-group";
+  | "recent-header" | "spacer" | "archive-group";
 
 /**
  * The sidebar's two row sizes, app/globals.css's --row-height and
  * --row-height-compact ("mobile" is the touch layout: a phone or a coarse
  * pointer, the CSS tokens' query).
  */
-export const ROW_SIZES: Record<SidebarLayout, { regular: number; compact: number }> = {
-  desktop: { regular: scaled(34), compact: scaled(28) },
-  mobile: { regular: scaled(44), compact: scaled(36) },
+export const ROW_SIZES: Record<SidebarLayout, { regular: number; compact: number; session: number }> = {
+  desktop: { regular: scaled(34), compact: scaled(28), session: scaled(46) },
+  mobile: { regular: scaled(44), compact: scaled(36), session: scaled(58) },
 };
 
-function rowHeightsFor({ regular, compact }: { regular: number; compact: number }): Record<SidebarRowKind, number> {
-  return { "pinned-header": regular, session: regular, "pinned-more": compact, group: regular, "group-more": compact, "group-empty": regular, "recent-header": regular, spacer: 8, "footer-open": regular, "footer-archived": regular, "archive-group": regular };
+function rowHeightsFor({ regular, compact, session }: { regular: number; compact: number; session: number }): Record<SidebarRowKind, number> {
+  // A session row is two lines (title and time, then its snippet), so it is
+  // taller than the headers; everything else keeps the one regular rhythm.
+  return { "pinned-header": regular, session, "pinned-more": compact, group: regular, "group-more": compact, "group-empty": regular, "recent-header": regular, spacer: 8, "archive-group": regular };
 }
 
 /**
@@ -90,8 +104,6 @@ export type SidebarRow =
   | { kind: "group-empty"; key: string; project: SidebarProject }
   | { kind: "recent-header"; key: `recent:${RecentSection}`; section: RecentSection; count: number; collapsed: boolean; running: number; awaiting: number; unread: number }
   | { kind: "spacer"; key: "top-spacer" | "pinned-spacer" | "footer-spacer" | `group-spacer:${string}` | `recent-spacer:${RecentSection}` }
-  | { kind: "footer-open"; key: "footer-open" }
-  | { kind: "footer-archived"; key: "footer-archived"; count: number }
   | { kind: "archive-group"; key: string; project: SidebarProject; count: number; expanded: boolean };
 
 export interface SessionTreeInput {
@@ -597,10 +609,11 @@ export function buildSessionTree(input: SessionTreeInput): SessionTreeModel {
 
   if (input.listMode === "recent" && input.recent) {
     const shown = pushRecentRows(rows, otherFamilies, input, input.recent, (family) => resolver.get(familyProjectKey(family)));
-    if (shown) rows.push({ kind: "spacer", key: "footer-spacer" });
-    rows.push({ kind: "footer-open", key: "footer-open" });
-    if (archivedCount > 0) rows.push({ kind: "footer-archived", key: "footer-archived", count: archivedCount });
-    return { rows, projects: orderedProjects, archivedCount, unorderedKeysByBand, projectKeysToRecord };
+    // The footer is the archive's row only now ("Open another project…" moved
+    // to the project picker above), so the spacer before it is drawn only when
+    // there is a row to part from: a trailing gap reads as a missing entry.
+    if (shown && archivedCount > 0) rows.push({ kind: "spacer", key: "footer-spacer" });
+    return { rows: dropTrailingSpacer(rows), projects: orderedProjects, archivedCount, unorderedKeysByBand, projectKeysToRecord };
   }
 
   for (const [index, project] of orderedProjects.entries()) {
@@ -624,13 +637,10 @@ export function buildSessionTree(input: SessionTreeInput): SessionTreeModel {
     }
   }
 
-  // One spacer parts the groups from the footer, as one parts the pinned
-  // section from them.
-  if (orderedProjects.length > 0) rows.push({ kind: "spacer", key: "footer-spacer" });
-  rows.push({ kind: "footer-open", key: "footer-open" });
-  if (archivedCount > 0) rows.push({ kind: "footer-archived", key: "footer-archived", count: archivedCount });
+  // The archive is the sidebar's own docked row now, not a tree row: the
+  // groups end here.
 
-  return { rows, projects: orderedProjects, archivedCount, unorderedKeysByBand, projectKeysToRecord };
+  return { rows: dropTrailingSpacer(rows), projects: orderedProjects, archivedCount, unorderedKeysByBand, projectKeysToRecord };
 }
 
 /**

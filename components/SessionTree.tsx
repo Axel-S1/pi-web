@@ -18,6 +18,7 @@ import {
 } from "react";
 import type { SessionFamily } from "@/lib/session-family";
 import { splitForkSuffix } from "@/lib/session-fork-name";
+import { shortenPath } from "@/lib/display-path";
 import { MAX_PROJECT_NAME_LENGTH, type ProjectMovePosition } from "@/lib/session-ui-state-shared";
 import {
   PINNED_MORE_KEY,
@@ -44,7 +45,6 @@ import {
   ArchiveIcon,
   BranchIcon,
   ChevronIcon,
-  FolderPlusIcon,
   MoreIcon,
   PinIcon,
   PlusIcon,
@@ -149,8 +149,6 @@ export interface SessionTreeProps {
   onToggleArchiveGroup?(projectKey: string, all: boolean): void;
   /** An archive header's ⋯: Restore all, Delete…. */
   onArchiveGroupMenu?(project: SidebarProject, opener: HTMLElement): void;
-  onOpenOtherProject(opener: HTMLElement): void;
-  onOpenArchive(): void;
   /** Scroll a row into view (and maybe focus it); see SessionTreeReveal. */
   reveal?: SessionTreeReveal | null;
   /** The reveal request with this id was scrolled to or dropped: the parent lets go of it. */
@@ -624,6 +622,17 @@ const SessionRowView = memo(function SessionRowView({
   const projectPart = context === "pinned" || context === "recent" ? `${row.project.name} · ` : "";
   const tooltip = `${title}\n${projectPart}${details} · ${formatRelativeTime(root.modified, locale, nowDate)}${branch ? ` · ⑂ ${branch}` : ""}`;
 
+  // The second line: what was said first, unless the title already is that
+  // (an unnamed session takes its title from the first message), then how
+  // much has happened. A named session keeps its first message visible; an
+  // unnamed one gets the count, which its title did not say.
+  const firstSaid = skillExpansionToCommand(root.firstMessage) ?? root.firstMessage;
+  const snippet = root.detailsPending
+    ? ""
+    : firstSaid && firstSaid !== title
+      ? firstSaid
+      : t("sidebar.messagesCount", { count: root.messageCount });
+
   // The right column says the one thing worth knowing: awaiting input, else
   // running, else unread, else when (a pinned or recent row names its project
   // instead).
@@ -658,24 +667,33 @@ const SessionRowView = memo(function SessionRowView({
   // family, which would come straight back.
   const quickAction = layout === "desktop" && (context === "archive" || !status.running);
 
+  // A row is two lines: what the session is (its title, and its worktree's
+  // branch), then where it stands (the first thing said, and when). The time
+  // keeps the first line's right edge — it is what the eye scans for — and
+  // the snippet takes the second line's room.
   const mainContent = (
     <>
-      {forkTitle ? (
-        <span className="session-tree-title has-fork-suffix">
-          {/* dir on the base, not the flex row: an RTL title must not move the suffix. */}
-          <span className="session-tree-title-base" dir="auto">{forkTitle.base}</span>
-          <span className="session-tree-title-suffix">{forkTitle.suffix}</span>
-        </span>
-      ) : (
-        <span className="session-tree-title" dir="auto">{title}</span>
-      )}
-      {branch && (
-        <span className="session-tree-branch">
-          <BranchIcon size={10} className="session-tree-branch-icon" />
-          {branch}
-        </span>
-      )}
-      <span className={`session-tree-meta${metaState}`} title={metaTitle}>{meta}</span>
+      <span className="session-tree-line session-tree-line-top">
+        {forkTitle ? (
+          <span className="session-tree-title has-fork-suffix">
+            {/* dir on the base, not the flex row: an RTL title must not move the suffix. */}
+            <span className="session-tree-title-base" dir="auto">{forkTitle.base}</span>
+            <span className="session-tree-title-suffix">{forkTitle.suffix}</span>
+          </span>
+        ) : (
+          <span className="session-tree-title" dir="auto">{title}</span>
+        )}
+        {branch && (
+          <span className="session-tree-branch">
+            <BranchIcon size={10} className="session-tree-branch-icon" />
+            {branch}
+          </span>
+        )}
+        <span className={`session-tree-meta${metaState}`} title={metaTitle}>{meta}</span>
+      </span>
+      <span className="session-tree-line session-tree-line-bottom">
+        <span className="session-tree-snippet" dir="auto">{snippet}</span>
+      </span>
     </>
   );
 
@@ -995,7 +1013,16 @@ const GroupRowView = memo(function GroupRowView({
             column of its own, so the name starts where the session titles
             below it do and every header's chevron lines up. */}
         <ChevronIcon size={12} strokeWidth={3} className={`session-tree-chevron${expanded ? " is-open" : ""}`} />
-        <span className="session-tree-group-name">{project.name}</span>
+        {/* The name, then the folder it stands for: two projects can share a
+            basename (`~/work/app`, `~/srv/app`), and the header is where the
+            sidebar says which is which. `dir="auto"` keeps an RTL path right. */}
+        <span className="session-tree-group-labels">
+          <span className="session-tree-group-name">{project.name}</span>
+          {/* Only while the group is open: a folded header is one line (its
+              counts sit on it too), and the path is what the open one says to
+              tell it from a project of the same name. */}
+          {expanded && <span className="session-tree-group-path" dir="auto">{shortenPath(project.root)}</span>}
+        </span>
         {project.pinned && <PinIcon size={10} className="session-tree-group-pin" label={t("sidebar.pinnedProject")} />}
         {!expanded && <ActivitySummary running={row.running} awaiting={row.awaiting} unread={row.unread} t={t} />}
       </button>
@@ -1143,29 +1170,6 @@ const PlainRowView = memo(function PlainRowView({
               {t("sidebar.pinToKeep")}
             </button>
           )}
-        </div>
-      );
-    case "footer-open":
-      return (
-        <div className="session-tree-row session-tree-footer" style={style} data-row-key={row.key}>
-          <button
-            type="button"
-            className="session-tree-footer-button"
-            onClick={(event) => handlers.current.onOpenOtherProject(event.currentTarget)}
-          >
-            <FolderPlusIcon size={12} />
-            <span className="session-tree-footer-label">{t("sidebar.openOtherProject")}</span>
-          </button>
-        </div>
-      );
-    case "footer-archived":
-      return (
-        <div className="session-tree-row session-tree-footer" style={style} data-row-key={row.key}>
-          <button type="button" className="session-tree-footer-button" onClick={() => handlers.current.onOpenArchive()}>
-            <ArchiveIcon size={12} />
-            <span className="session-tree-footer-label">{t("sidebar.archivedCount", { count: row.count })}</span>
-            <ChevronIcon size={10} className="session-tree-footer-chevron" />
-          </button>
         </div>
       );
   }

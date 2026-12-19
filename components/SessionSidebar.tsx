@@ -2398,9 +2398,6 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     window.open(newSessionDeepLink(cwd), "_blank", "noopener,noreferrer");
   };
 
-  const handleOpenOtherProject = () => {
-    revealFiles("project-list");
-  };
   // Once the files show, the project button takes the focus, or its menu
   // opens below it (the menu takes the focus: its filter or first project),
   // or the file search field does. Below the sessions they may show already:
@@ -2589,8 +2586,6 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     },
     onToggleArchiveGroup: handleToggleArchiveGroup,
     onArchiveGroupMenu: handleArchiveGroupMenu,
-    onOpenOtherProject: handleOpenOtherProject,
-    onOpenArchive: () => openArchiveView(),
     // The archive view has no group rows: only the main tree's can be dragged.
     onMoveGroup: moveProject,
   } as const;
@@ -2994,6 +2989,21 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
             )}
           </div>
         </SessionSearch>
+        {/* The archive's way in, docked: always in the panel's last row, never
+            scrolled away with the groups above it (it was the tree's last row,
+            so a long list hid it). Drawn like a project header, so the two
+            read as one sidebar. */}
+        {archivedCount > 0 && !archiveView && (
+          <button
+            type="button"
+            className="sidebar-archive-row"
+            onClick={() => openArchiveView()}
+          >
+            <ArchiveIcon size={13} className="sidebar-archive-icon" />
+            <span className="sidebar-archive-row-name">{t("sidebar.archivedSessions")}</span>
+            <ChevronIcon size={10} className="sidebar-archive-row-chevron" />
+          </button>
+        )}
       </div>
 
       {/* Below the sessions, the separator: drag, arrows, Home/End, Enter

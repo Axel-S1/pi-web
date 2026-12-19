@@ -1217,6 +1217,9 @@ button.extension-widget-trigger:focus-visible {
   --row-button: calc(28px * var(--ui-scale));
   --row-height-compact: calc(28px * var(--ui-scale));
   --row-button-compact: calc(24px * var(--ui-scale));
+  /* A session row's height: it carries two lines (title and time, then the
+     snippet), so it is taller than the headers around it. */
+  --row-height-session: calc(46px * var(--ui-scale));
 }
 @media (max-width: 640px), (pointer: coarse) {
   :root {
@@ -1225,6 +1228,7 @@ button.extension-widget-trigger:focus-visible {
     --row-button: calc(32px * var(--ui-scale));
     --row-height-compact: calc(36px * var(--ui-scale));
     --row-button-compact: calc(32px * var(--ui-scale));
+    --row-height-session: calc(58px * var(--ui-scale));
   }
 }
 

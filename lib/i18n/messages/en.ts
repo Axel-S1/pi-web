@@ -625,6 +625,7 @@ export const enMessages = {
   "sidebar.restore": "Restore",
   "sidebar.archived": "Archived",
   "sidebar.archivedCount": "Archived · {count}",
+  "sidebar.archivedSessions": "Archived Sessions",
   "sidebar.archivedToast": "Archived “{title}”",
   "sidebar.archivedManyToast": "Archived {count} sessions",
   "sidebar.restoredToast": "Restored “{title}”",

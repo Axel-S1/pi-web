@@ -13,9 +13,10 @@ export interface Tab {
   filePath: string;
   /**
    * No kind: a file. `extension`: a long-lived extension UI (LongLivedUiTab).
-   * `explorer`: the panel's file tree, one tab per folder.
+   * `explorer`: the panel's file tree, one tab per folder. `git`: the folder's
+   * changes, one tab per folder.
    */
-  kind?: "terminal" | "agent" | "side" | "extension" | "explorer";
+  kind?: "terminal" | "agent" | "side" | "extension" | "explorer" | "git";
   closing?: boolean;
   sourceSessionId?: string | null;
   initialDisplayMode?: FileViewerDisplayMode;
@@ -162,6 +163,11 @@ export function TabBar({ tabs, activeTabId, onSelectTab, onCloseTab, onReorderTa
               ) : tab.kind === "explorer" ? (
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                </svg>
+              ) : tab.kind === "git" ? (
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="6" cy="6" r="2.5" /><circle cx="6" cy="18" r="2.5" /><circle cx="18" cy="8" r="2.5" />
+                  <path d="M6 8.5v7" /><path d="M18 10.5c0 3-3 2.5-6 2.5s-6-.5-6 2.5" />
                 </svg>
               ) : tab.kind === "extension" ? (
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

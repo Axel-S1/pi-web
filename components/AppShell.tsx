@@ -24,6 +24,8 @@ import { BranchNavigator, hasSessionBranches } from "./BranchNavigator";
 import { AgentMiniStrip } from "./AgentMiniStrip";
 import { StartPanel } from "./StartPanel";
 import { ExplorerPanel } from "./ExplorerPanel";
+import { GitPanel } from "./GitPanel";
+import { loadChangesViewMode, saveChangesViewMode, type ChangesViewMode } from "@/lib/sidebar-prefs";
 import { useChangesCount } from "@/hooks/useChangesCount";
 import { AgentSessionPanel, sessionTitle } from "./AgentSessionPanel";
 import type { NavCard } from "./SessionSidebar";
@@ -122,6 +124,9 @@ const START_PANEL_TAB_ID = "start";
 // An explorer tab's id names its folder: one tab per folder, and its id says which tree it is.
 const EXPLORER_TAB_PREFIX = "explorer:";
 const explorerTabId = (cwd: string) => `${EXPLORER_TAB_PREFIX}${cwd}`;
+// The panel's changes tab, one per folder, beside the explorer's.
+const GIT_TAB_PREFIX = "git:";
+const gitTabId = (cwd: string) => `${GIT_TAB_PREFIX}${cwd}`;
 
 const NO_LONG_LIVED_UI_TABS: readonly LongLivedUiTabInfo[] = [];
 const noLongLivedUiTabs = () => NO_LONG_LIVED_UI_TABS;
@@ -600,6 +605,10 @@ export function AppShell() {
   // The explorer tabs open, one per folder, in the order they were opened: a
   // folder's tab keeps its place and its scroll while it stays open.
   const [explorerTabs, setExplorerTabs] = useState<string[]>([]);
+  const [gitTabs, setGitTabs] = useState<string[]>([]);
+  // The changes tab's list/tree choice, one for every git tab as the sidebar's
+  // section has one; read from the same preference.
+  const [gitViewMode, setGitViewMode] = useState<ChangesViewMode>("list");
   const fileWorkspaceStatesRef = useRef(new Map<string, ParkedFileWorkspace>());
   // Bumped on every workspace switch. The active viewer reports its state as
   // it unmounts, tagged with the generation it rendered in, so the report of a
@@ -647,6 +656,12 @@ export function AppShell() {
       label: getFileName(cwd) || cwd,
       filePath: cwd,
       kind: "explorer" as const,
+    })),
+    ...gitTabs.map((cwd) => ({
+      id: gitTabId(cwd),
+      label: getFileName(cwd) || cwd,
+      filePath: cwd,
+      kind: "git" as const,
     })),
     ...longLivedTabs.map((tab) => ({
       id: tab.id,
@@ -754,6 +769,12 @@ export function AppShell() {
     if (activeFileTabId?.startsWith(EXPLORER_TAB_PREFIX)) {
       setExplorerTabs((tabs) => (tabs.includes(nextKey) ? tabs : [...tabs, nextKey]));
       setActiveFileTabId(explorerTabId(nextKey));
+      setRightPanelOpen(true);
+      return;
+    }
+    if (activeFileTabId?.startsWith(GIT_TAB_PREFIX)) {
+      setGitTabs((tabs) => (tabs.includes(nextKey) ? tabs : [...tabs, nextKey]));
+      setActiveFileTabId(gitTabId(nextKey));
       setRightPanelOpen(true);
       return;
     }
@@ -1532,12 +1553,25 @@ export function AppShell() {
     if (startPanelCwd === null) return;
     openExplorer(startPanelCwd);
   }, [openExplorer, startPanelCwd]);
+  // The Changes card, and the explorer's Changes key: the folder's git tab,
+  // deduped the same way, so the summary and the list are a panel of their own.
+  const openGit = useCallback((cwd: string) => {
+    setGitTabs((tabs) => (tabs.includes(cwd) ? tabs : [...tabs, cwd]));
+    setActiveFileTabId(gitTabId(cwd));
+    setRightPanelOpen(true);
+    if (isMobile) setSidebarOpen(false);
+  }, [isMobile]);
+  useEffect(() => {
+    setGitViewMode(loadChangesViewMode());
+  }, []);
+  const handleGitViewModeChange = useCallback((mode: ChangesViewMode) => {
+    setGitViewMode(mode);
+    saveChangesViewMode(mode);
+  }, []);
   const handleStartCardChanges = useCallback(() => {
-    const cwd = startPanelCwd;
-    if (cwd === null) return;
-    if (isMobile) setActiveTopPanel(null);
-    sidebarControlRef.current?.showChanges(cwd);
-  }, [isMobile, startPanelCwd]);
+    if (startPanelCwd === null) return;
+    openGit(startPanelCwd);
+  }, [openGit, startPanelCwd]);
   const handleStartCardTerminal = useCallback(() => {
     const cwd = startPanelCwd;
     if (cwd === null) return;
@@ -1615,6 +1649,9 @@ export function AppShell() {
     if (tabId.startsWith(EXPLORER_TAB_PREFIX)) {
       const cwd = tabId.slice(EXPLORER_TAB_PREFIX.length);
       setExplorerTabs((tabs) => tabs.filter((item) => item !== cwd));
+    } else if (tabId.startsWith(GIT_TAB_PREFIX)) {
+      const cwd = tabId.slice(GIT_TAB_PREFIX.length);
+      setGitTabs((tabs) => tabs.filter((item) => item !== cwd));
     } else if (tabId.startsWith("agent:")) {
       setAgentTabs((tabs) => tabs.filter((tab) => `agent:${tab.sessionId}` !== tabId));
     } else {
@@ -3026,6 +3063,19 @@ export function AppShell() {
                 onEntryMoved={handleFileEntryMoved}
                 onEntryDeleted={handleFileEntryDeleted}
                 refreshKey={explorerRefreshKey}
+                onOpenChanges={openGit}
+              />
+            </div>
+          ))}
+          {gitTabs.map((cwd) => (
+            <div key={gitTabId(cwd)} hidden={gitTabId(cwd) !== activeFileTabId} style={{ width: "100%", height: "100%" }}>
+              <GitPanel
+                cwd={cwd}
+                onOpenFile={handleOpenFile}
+                onAtMention={handleAtMention}
+                refreshKey={explorerRefreshKey}
+                viewMode={gitViewMode}
+                onViewModeChange={handleGitViewModeChange}
               />
             </div>
           ))}

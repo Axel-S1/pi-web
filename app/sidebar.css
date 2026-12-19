@@ -2192,3 +2192,147 @@ a.session-tree-main {
 html.dark .right-panel-explorer .catppuccin-file-icon {
   background-image: var(--catppuccin-icon-dark);
 }
+
+/* The right panel's git tab: the same change rows the sidebar's files section
+   shows, at the panel's size, with a summary the section has no room for. */
+.right-panel-git {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  /* The panel's tree size, shared with the explorer tab: 120% of the sidebar. */
+  --tree-scale: calc(var(--ui-scale) * 1.2);
+  --tree-indent: calc(14px * 1.2);
+  --tree-icon: calc(14px * 1.2);
+  --tree-row-height: calc(var(--row-height-compact) * 1.2);
+  --tree-row-button: calc(var(--row-button-compact) * 1.2);
+}
+
+.right-panel-git .catppuccin-file-icon {
+  background: center / contain no-repeat var(--catppuccin-icon-light);
+  mask: none;
+  -webkit-mask: none;
+}
+
+html.dark .right-panel-git .catppuccin-file-icon {
+  background-image: var(--catppuccin-icon-dark);
+}
+
+/* The summary: the branch, how many changes, and the line counts. One row, so
+   the list below keeps the height the panel gives it. */
+.right-panel-git-summary {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: calc(11px * var(--ui-scale));
+  color: var(--text-dim);
+  min-width: 0;
+}
+
+.right-panel-git-branch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: calc(11px * var(--ui-scale));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.right-panel-git-branch > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.right-panel-git-count {
+  flex: none;
+  white-space: nowrap;
+}
+
+.right-panel-git-stats {
+  flex: none;
+  display: flex;
+  gap: 5px;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.right-panel-git-spacer {
+  flex: 1;
+  min-width: 0;
+}
+
+.right-panel-git-view {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(24px * var(--ui-scale));
+  height: calc(24px * var(--ui-scale));
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.right-panel-git-view:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* One chip per kind that has changes, in the kind's own colour: the summary a
+   repository's status line gives, without a legend to read. */
+.right-panel-git-kinds {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: calc(11px * var(--ui-scale));
+}
+
+.right-panel-git-kind {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.right-panel-git-kind-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.right-panel-git-kind-count {
+  opacity: 0.75;
+}
+
+.right-panel-git-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px;
+}
+
+.right-panel-git-note {
+  padding: 12px 10px;
+  font-size: calc(12px * var(--ui-scale));
+  color: var(--text-dim);
+}
+
+.right-panel-git-note.is-error {
+  color: var(--danger);
+}

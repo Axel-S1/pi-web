@@ -17,6 +17,11 @@ export interface GitFileStatus {
 export interface GitStatusResponse {
   isGitRepository: boolean;
   repositoryRoot: string | null;
+  /**
+   * The checked-out branch, as git names it: "main", a tag or a commit in
+   * detached HEAD, or null when it cannot be asked (or is not a repository).
+   */
+  branch: string | null;
   files: GitFileStatus[];
   additions: number;
   deletions: number;

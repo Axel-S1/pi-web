@@ -33,6 +33,8 @@ export interface ExplorerPanelProps {
   onEntryDeleted?: (path: string) => void;
   /** A file changed outside pi-web: the same counter the sidebar's refresh key uses. */
   refreshKey?: number;
+  /** The Changes key: the folder's git tab, where a panel has room for the list. */
+  onOpenChanges?: (cwd: string) => void;
 }
 
 /**
@@ -52,6 +54,7 @@ export function ExplorerPanel({
   onEntryMoved,
   onEntryDeleted,
   refreshKey = 0,
+  onOpenChanges,
 }: ExplorerPanelProps) {
   const { t } = useI18n();
   const isMobile = useIsMobile();
@@ -61,8 +64,9 @@ export function ExplorerPanel({
   useScrollbarVisibility(scrollRef);
 
   const [showIgnoredFiles, setShowIgnoredFiles] = useState(() => loadShowIgnoredFiles());
-  // The tree's changes section, folded unless a key in this panel opened it.
-  const [changesCollapsed, setChangesCollapsed] = useState(true);
+  // The tree's own changes section stays folded in a panel: the panel's git tab
+  // is the same list with the room to show it (the Changes key opens it).
+  const changesCollapsed = true;
   const [changesCount, setChangesCount] = useState(0);
   const [fileSearchOpen, setFileSearchOpen] = useState(false);
   const [uploadBusy, setUploadBusy] = useState(false);
@@ -135,9 +139,9 @@ export function ExplorerPanel({
           <EyeIcon size={14} />
         </ToolbarIconButton>
         <ToolbarIconButton
-          onClick={() => setChangesCollapsed((collapsed) => !collapsed)}
-          disabled={changesDisabled}
-          pressed={!changesDisabled && !changesCollapsed}
+          onClick={() => onOpenChanges?.(cwd)}
+          disabled={changesDisabled || !onOpenChanges}
+          pressed={!changesDisabled}
           title={t("sidebar.changedFiles", { count: changesCount })}
         >
           <ChangesIcon size={14} />

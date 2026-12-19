@@ -48,6 +48,20 @@ async function git(
   return stdout;
 }
 
+/**
+ * The checked-out branch as git names it: a short branch name, a tag's or a
+ * commit's name in detached HEAD. A repository with no commit yet answers
+ * `--abbrev-ref` with HEAD and fails; that refusing is the answer, not an error.
+ */
+async function readBranch(cwd: string, signal?: AbortSignal): Promise<string | null> {
+  try {
+    const name = (await git(cwd, ["rev-parse", "--abbrev-ref", "HEAD"], { signal })).replace(/\r?\n$/, "");
+    return name && name !== "HEAD" ? name : null;
+  } catch {
+    return null;
+  }
+}
+
 async function findRepositoryRoot(cwd: string, signal?: AbortSignal): Promise<string | null> {
   try {
     return (await git(cwd, ["rev-parse", "--show-toplevel"], { signal })).replace(/\r?\n$/, "") || null;
@@ -228,6 +242,7 @@ export async function getGitStatus(cwd: string, signal?: AbortSignal): Promise<G
     return {
       isGitRepository: false,
       repositoryRoot: null,
+      branch: null,
       files: [],
       additions: 0,
       deletions: 0,
@@ -239,9 +254,10 @@ export async function getGitStatus(cwd: string, signal?: AbortSignal): Promise<G
   // report each file under the cwd as given, the way the file tree lists it.
   const realRoot = resolveExistingPath(repositoryRoot);
   const realCwd = resolveExistingPath(cwd);
-  const [entries, trackedLineStats] = await Promise.all([
+  const [entries, trackedLineStats, branch] = await Promise.all([
     readStatusEntries(repositoryRoot, [], { signal }),
     readTrackedLineStats(realRoot, realCwd, signal),
+    readBranch(repositoryRoot, signal),
   ]);
   // The rejected commands above are how a replaced refresh ends, and there is no
   // listing to report for it.
@@ -272,6 +288,7 @@ export async function getGitStatus(cwd: string, signal?: AbortSignal): Promise<G
   return {
     isGitRepository: true,
     repositoryRoot,
+    branch,
     files,
     additions: trackedLineStats.additions + untrackedAdditions,
     deletions: trackedLineStats.deletions,

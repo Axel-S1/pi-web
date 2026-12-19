@@ -283,6 +283,14 @@ export function ToolIcon(props: SidebarIconProps) {
   return <SidebarIcon {...props}><path d="m14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.1 2.1 0 0 1-3-3z" /><path d="M14.7 6.3 17 4" /></SidebarIcon>;
 }
 
+/**
+ * Skills: the layers glyph SettingsSectionIcon draws for its skills section, so
+ * the sidebar entry and the icon it replaced are the same mark.
+ */
+export function SkillsIcon(props: SidebarIconProps) {
+  return <SidebarIcon {...props}><path d="m12 2-10 5 10 5 10-5-10-5Z" /><path d="m2 12 10 5 10-5M2 17l10 5 10-5" /></SidebarIcon>;
+}
+
 /** The Agents view: the subagent switcher's robot face, as its cell drew it. */
 export function AgentsIcon(props: SidebarIconProps) {
   return <SidebarIcon {...props}><rect x="5" y="7" width="14" height="11" rx="2" /><path d="M9 11h.01M15 11h.01M9 15h6M12 7V4M10 4h4" /></SidebarIcon>;

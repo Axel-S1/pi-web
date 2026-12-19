@@ -23,6 +23,7 @@ import type { ProjectTrustFailure } from "./ProjectTrustDialog";
 import { BranchNavigator, hasSessionBranches } from "./BranchNavigator";
 import { AgentMiniStrip } from "./AgentMiniStrip";
 import { AgentSessionPanel, sessionTitle } from "./AgentSessionPanel";
+import type { NavCard } from "./SessionSidebar";
 import { SessionChatPanel } from "./SessionChatPanel";
 import { newTerminalTab, nextTerminalNumber, restoreTerminalTabs, terminalTabLabel, TERMINAL_TABS_KEY, type TerminalTab } from "./terminal-tab-state";
 import { appendSideTab, restoreSideTabs, sideTabsKey } from "./side-tab-state";
@@ -85,7 +86,7 @@ import { PRESET_READ_ONLY } from "@/lib/tool-presets";
 import { createSideChat, deleteFamilyMember } from "@/lib/side-chat-client";
 import { sideChatHit } from "@/lib/session-search-hit";
 import { getAgentStripMembers, getAgentsBadge, getSessionFamily, isHiddenRelation, sideChatTitle } from "@/lib/session-family";
-import { getLastSettingsSection, settingsSectionRequiresProject, type SettingsSection } from "@/lib/settings-navigation";
+import { getLastSettingsSection, type SettingsSection } from "@/lib/settings-navigation";
 import { focusIfLost } from "@/lib/stacked-dialog";
 import { loadAgentStripLocked, saveAgentStripLocked } from "@/lib/agent-strip-lock";
 import { claimDoneChime } from "@/lib/done-chime";
@@ -100,6 +101,7 @@ const SettingsPanel = dynamic(() => import("./SettingsPanel").then((mod) => mod.
 const ProjectTrustDialog = dynamic(() => import("./ProjectTrustDialog").then((mod) => mod.ProjectTrustDialog), { ssr: false });
 const SystemPromptPanel = dynamic(() => import("./SystemPromptPanel").then((mod) => mod.SystemPromptPanel), { ssr: false });
 const ToolDefinitionsPanel = dynamic(() => import("./ToolDefinitionsPanel").then((mod) => mod.ToolDefinitionsPanel), { ssr: false });
+const SkillsConfig = dynamic(() => import("./SkillsConfig").then((mod) => mod.SkillsConfig), { ssr: false });
 const TerminalPanel = dynamic(() => import("./TerminalPanel").then((mod) => mod.TerminalPanel), { ssr: false });
 
 type SessionCopyField = "file" | "id" | "projectDir" | "gitBranch" | "gitWorktree";
@@ -417,7 +419,7 @@ export function AppShell() {
   // The sidebar nav's two cards (TARGET-LAYOUT.md phase 3). Its own state, not
   // the bar's dropdowns': the bar is not where they open from, and both must be
   // able to be open at different times without fighting over one slot.
-  const [sidebarNavCard, setSidebarNavCard] = useState<"tools" | "agents" | null>(null);
+  const [sidebarNavCard, setSidebarNavCard] = useState<NavCard | null>(null);
   const [topPanelPos, setTopPanelPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
   useEffect(() => {
@@ -1717,6 +1719,11 @@ export function AppShell() {
   // rendered, so nothing is duplicated but the mount; each renders its own
   // empty state when there is nothing to list.
   const closeSidebarNavCard = useCallback(() => setSidebarNavCard(null), []);
+  const navCardLabel = sidebarNavCard === null ? "" : translate(
+    sidebarNavCard === "tools" ? "sidebar.tabTools"
+      : sidebarNavCard === "agents" ? "sidebar.tabAgents"
+      : "sidebar.tabSkills",
+  );
   const sidebarNavCardNode = sidebarNavCard === null ? null : (
     <div
       className="sidebar-nav-backdrop"
@@ -1726,12 +1733,10 @@ export function AppShell() {
         className="sidebar-nav-card motion-open-down"
         role="dialog"
         aria-modal="true"
-        aria-label={translate(sidebarNavCard === "tools" ? "sidebar.tabTools" : "sidebar.tabAgents")}
+        aria-label={navCardLabel}
       >
         <div className="sidebar-nav-card-head">
-          <span className="sidebar-nav-card-title">
-            {translate(sidebarNavCard === "tools" ? "sidebar.tabTools" : "sidebar.tabAgents")}
-          </span>
+          <span className="sidebar-nav-card-title">{navCardLabel}</span>
           <button
             type="button"
             className="sidebar-nav-card-close"
@@ -1745,7 +1750,17 @@ export function AppShell() {
           </button>
         </div>
         <div className="sidebar-nav-card-body">
-          {sidebarNavCard === "tools" ? (
+          {sidebarNavCard === "skills" ? (
+            // Skills reads a project's .pi/skills, so it needs a cwd: the open
+            // session's, or the one a new session would start in.
+            (() => {
+              const skillsCwd = selectedSession?.cwd ?? effectiveNewSessionCwd;
+              if (!skillsCwd) return <div className="sidebar-nav-empty">{translate("sidebar.skillsNoProject")}</div>;
+              // Embedded: the card already draws the title and the close, so the
+              // panel brings its surface only, without a second dialog.
+              return <SkillsConfig embedded key={skillsCwd} cwd={skillsCwd} trust={projectTrust} onClose={closeSidebarNavCard} />;
+            })()
+          ) : sidebarNavCard === "tools" ? (
             showChat
               ? <ToolDefinitionsPanel loading={systemInfoLoading} tools={systemTools} translate={translate} />
               : <div className="sidebar-nav-empty">{translate("sidebar.toolsNoSession")}</div>
@@ -1805,34 +1820,10 @@ export function AppShell() {
         onOpenNavCard={(card) => setSidebarNavCard((current) => current === card ? null : card)}
         agentsRunningCount={agentsBadge?.running ? agentsBadge.count : 0}
       />
-      <div style={{ padding: "8px", flexShrink: 0, display: "flex", justifyContent: "space-between", gap: 4 }}>
-        {([
-          ["models", translate("common.models")],
-          ["skills", translate("common.skills")],
-        ] as const).map(([section, label]) => {
-          const disabled = settingsSectionRequiresProject(section) && !projectTrustCwd;
-          return (
-            <button
-              key={section}
-              type="button"
-              onClick={() => openSettingsSection(section)}
-              disabled={disabled}
-              title={disabled ? translate("settings.projectRequired") : label}
-              aria-label={label}
-              style={{
-                flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-                height: 32, padding: 0, background: "none", border: "none",
-                borderRadius: 9, color: "var(--text-muted)", cursor: disabled ? "default" : "pointer",
-                fontSize: "calc(12px * var(--ui-scale))", opacity: disabled ? 0.35 : 1,
-              }}
-              onMouseEnter={(event) => { if (!disabled) { event.currentTarget.style.background = "var(--bg-hover)"; event.currentTarget.style.color = "var(--text)"; } }}
-              onMouseLeave={(event) => { event.currentTarget.style.background = "none"; event.currentTarget.style.color = "var(--text-muted)"; }}
-            >
-              <SettingsSectionIcon section={section} size={14} strokeWidth={2} />
-              <span>{label}</span>
-            </button>
-          );
-        })}
+      {/* The sidebar's own footer: Settings only. Models and Skills are
+          Settings sections (Skills also opens from the nav above), so neither
+          needs a shortcut here — every extra cell is a surface to keep. */}
+      <div style={{ padding: "8px", flexShrink: 0, display: "flex", gap: 4 }}>
         <button
           type="button"
           onClick={() => {

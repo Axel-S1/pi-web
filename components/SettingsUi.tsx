@@ -30,8 +30,10 @@ export function ConfigPanelShell({
   const panelStyle = embedded
     ? undefined
     : ({
-        "--config-panel-width": `${width}px`,
-        "--config-panel-height": height,
+        // A share of the window bounded by the interface scale, not a fixed
+        // pixel width: config panels are windows on the app, like Settings'.
+        "--config-panel-width": `clamp(calc(${Math.round(width * 0.6)}px * var(--ui-scale)), 68vw, calc(${width}px * var(--ui-scale)))`,
+        "--config-panel-height": `clamp(calc(320px * var(--ui-scale)), ${height}, calc(1100px * var(--ui-scale)))`,
       } as CSSProperties);
 
   return (

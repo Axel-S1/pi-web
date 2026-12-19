@@ -155,6 +155,7 @@ import {
   RefreshIcon,
   RestoreIcon,
   SearchIcon,
+  SkillsIcon,
   TerminalIcon,
   ToolIcon,
   TrashIcon,
@@ -299,9 +300,10 @@ interface Props {
    * beside the sidebar, not a page inside it: the sessions stay reachable
    * while one is open. The page renders it; this reports which was chosen.
    */
-  onOpenNavCard?: (card: "tools" | "agents") => void;
+  /** A nav entry's card to open (TARGET-LAYOUT.md phase 3). */
+  onOpenNavCard?: (card: NavCard) => void;
   /** Which nav card is open, for the entry's pressed state. */
-  activeNavCard?: "tools" | "agents" | null;
+  activeNavCard?: NavCard | null;
   /** Running subagents of the open session: the Agents entry's own badge, as its bar cell had one. */
   agentsRunningCount?: number;
 }
@@ -553,6 +555,12 @@ function buttonAnchor(element: HTMLElement, align: "start" | "end"): SidebarMenu
 }
 
 export { sameIdsOr };
+
+/**
+ * The sidebar nav's cards: the chat bar's Tools and Agents cells, plus Skills,
+ * which until now was only a Settings section (TARGET-LAYOUT.md phase 3).
+ */
+export type NavCard = "tools" | "agents" | "skills";
 
 export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSideChat, onNewSession, controlRef, onNewSessionContextChange, initialSessionId, initialSessionLinked, skipInitialProjectSelection, onInitialRestoreDone, refreshKey, onSessionDeleted, selectedCwd: selectedCwdProp, onCwdChange, onOpenFile, onFileEntryMoved, onFileEntryDeleted, onOpenTerminal, explorerRefreshKey, onExplorerRefresh, onAtMention, onAtMentions, onInsertSessionReference, onBackgroundTaskDone, hiddenFinishedSessionIds, onRunningSessionIdsChange, onSessionsChange, onOpenNavCard, activeNavCard = null, agentsRunningCount = 0 }: Props) {
   const { t } = useI18n();
@@ -2871,6 +2879,16 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
             {agentsRunningCount > 0 && (
               <span className="sidebar-nav-badge" aria-hidden="true">{agentsRunningCount}</span>
             )}
+          </button>
+          <button
+            type="button"
+            className={`sidebar-nav-item${activeNavCard === "skills" ? " is-current" : ""}`}
+            aria-pressed={activeNavCard === "skills"}
+            onClick={() => onOpenNavCard?.("skills")}
+            disabled={!onOpenNavCard}
+          >
+            <SkillsIcon size={13} className="sidebar-nav-icon" />
+            <span className="sidebar-nav-label">{t("sidebar.tabSkills")}</span>
           </button>
         </div>
       </div>

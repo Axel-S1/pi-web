@@ -38,8 +38,8 @@
 }
 
 .config-panel-root.is-modal > .config-panel-surface {
-  width: min(var(--config-panel-width), calc(100vw - 16px));
-  height: min(var(--config-panel-height), calc(100dvh - 16px));
+  width: min(var(--config-panel-width), calc(100vw - calc(16px * var(--ui-scale))));
+  height: min(var(--config-panel-height), calc(100dvh - calc(16px * var(--ui-scale))));
   border: 1px solid var(--border);
   border-radius: 8px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
@@ -1548,10 +1548,12 @@
 .settings-dialog-surface {
   display: flex;
   flex-direction: column;
-  width: 1080px;
-  max-width: calc(100vw - 16px);
-  height: 84vh;
-  max-height: calc(100dvh - 16px);
+  /* A share of the window, like the sidebar's nav card: a fixed 1080px never
+     grew with the screen, and a bare vh ignored --ui-scale. */
+  width: clamp(calc(560px * var(--ui-scale)), 72vw, calc(1400px * var(--ui-scale)));
+  max-width: calc(100vw - calc(16px * var(--ui-scale)));
+  height: clamp(calc(400px * var(--ui-scale)), 86vh, calc(1200px * var(--ui-scale)));
+  max-height: calc(100dvh - calc(16px * var(--ui-scale)));
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 8px;

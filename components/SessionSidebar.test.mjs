@@ -152,7 +152,12 @@ test("on a desktop the files sit below the sessions by default, both in view", (
   assert.match(html, /<div class="sidebar-header"><div class="sidebar-toprow"><span class="sidebar-logo" aria-hidden="true"><\/span><button type="button" class="sidebar-brand" aria-label="Pi Web, versions: web [^",]+, pi [^",]+">Pi Web<\/button><span class="sidebar-header-spacer"><\/span><button type="button" title="Search conversations"/);
   assert.match(html, /<\/button><\/div><div class="sidebar-newrow"><button type="button" class="sidebar-new-button"/);
   assert.doesNotMatch(html, /role="tablist"|role="tab"|role="tabpanel"|View options|sidebar-title/);
-  assert.match(html, /<span class="sidebar-new-label">New Session<\/span><\/button><\/div><\/div>/);
+  // The nav follows it directly in the stacked layout too: this layout has no
+  // tab row, so the nav is the only way to Tools, Agents and Skills here.
+  assert.match(html, /<span class="sidebar-new-label">New Session<\/span><\/button><\/div><div class="sidebar-nav" aria-label="Sidebar sections"><button type="button" class="sidebar-nav-item"/);
+  // Each entry: its icon, then its label, in that order.
+  const navLabels = [...html.matchAll(/<button type="button" class="sidebar-nav-item[^"]*"[^>]*>(?:<svg[\s\S]*?<\/svg>|)(?:<span class="sidebar-nav-badge"[^>]*>[^<]*<\/span>|)<span class="sidebar-nav-label">([^<]+)<\/span>/g)].map((m) => m[1]);
+  assert.deepEqual(navLabels, ["Tools", "Agents", "Skills"]);
   // Two regions, both shown: the sessions, the separator, the files.
   const sessions = openingTag(html, "session-sidebar-panel-sessions");
   const files = openingTag(html, "session-sidebar-panel-files");

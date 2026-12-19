@@ -591,6 +591,8 @@ export const enMessages = {
   "sidebar.tabFiles": "Files",
   "sidebar.tabTools": "Tools",
   "sidebar.tabAgents": "Agents",
+  "sidebar.tabSkills": "Skills",
+  "sidebar.skillsNoProject": "Open a session to see its skills.",
   "sidebar.navLabel": "Sidebar sections",
   "sidebar.toolsEmpty": "No tools are loaded for this session.",
   "sidebar.agentsEmpty": "No agents are running for this session.",

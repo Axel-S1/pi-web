@@ -2137,3 +2137,28 @@ a.session-tree-main {
     animation: none;
   }
 }
+
+/* The right panel's explorer tab: the sidebar's tree in a panel-sized body,
+   with the folder's keys in a row of its own (the sidebar's sit in its files
+   section, which a panel tab does not have). */
+.right-panel-explorer {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.right-panel-explorer-actions {
+  flex: none;
+  margin: 0;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  gap: 4px;
+}
+
+/* A panel is wider than the sidebar, so its keys take their natural width
+   instead of stretching: six 32px keys read as a toolbar, not a bar of blocks. */
+.right-panel-explorer-actions .sidebar-tool-button {
+  flex: 0 0 30px;
+  height: 30px;
+}

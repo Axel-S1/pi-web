@@ -70,17 +70,24 @@
   outline-offset: 2px;
 }
 
+/* The icon's colour: its card's tint (`--card-tint`), on a wash of the same hue
+   so a card is recognisable before its title is read. A disabled card keeps
+   the hue but drops to the muted text colour, so "not now" still reads as
+   muted rather than as another active colour. */
 .cardIcon {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: calc(22px * var(--ui-scale));
-  height: calc(22px * var(--ui-scale));
-  color: var(--text-muted);
+  width: calc(32px * var(--ui-scale));
+  height: calc(32px * var(--ui-scale));
+  border-radius: calc(9px * var(--ui-scale));
+  background: color-mix(in srgb, var(--card-tint) 14%, transparent);
+  color: var(--card-tint);
 }
 
 .cardMain:disabled .cardIcon {
+  background: color-mix(in srgb, var(--text-dim) 12%, transparent);
   color: var(--text-dim);
 }
 

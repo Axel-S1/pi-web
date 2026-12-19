@@ -23,6 +23,7 @@ import type { ProjectTrustFailure } from "./ProjectTrustDialog";
 import { BranchNavigator, hasSessionBranches } from "./BranchNavigator";
 import { AgentMiniStrip } from "./AgentMiniStrip";
 import { StartPanel } from "./StartPanel";
+import { ExplorerPanel } from "./ExplorerPanel";
 import { useChangesCount } from "@/hooks/useChangesCount";
 import { AgentSessionPanel, sessionTitle } from "./AgentSessionPanel";
 import type { NavCard } from "./SessionSidebar";
@@ -118,6 +119,9 @@ const TOOL_END_REFRESH_MS = 1000;
 // the strip that is never a file, terminal, agent or extension, and that cannot
 // collide with one because every other id has a kind prefix.
 const START_PANEL_TAB_ID = "start";
+// An explorer tab's id names its folder: one tab per folder, and its id says which tree it is.
+const EXPLORER_TAB_PREFIX = "explorer:";
+const explorerTabId = (cwd: string) => `${EXPLORER_TAB_PREFIX}${cwd}`;
 
 const NO_LONG_LIVED_UI_TABS: readonly LongLivedUiTabInfo[] = [];
 const noLongLivedUiTabs = () => NO_LONG_LIVED_UI_TABS;
@@ -593,6 +597,9 @@ export function AppShell() {
     // nodes (which would reload embedded HTML/PDF iframes).
     return fileTabs.filter((tab) => Boolean(tab.filePath) && keptSet.has(tab.id));
   }, [effectiveKeptFileTabIds, fileTabs]);
+  // The explorer tabs open, one per folder, in the order they were opened: a
+  // folder's tab keeps its place and its scroll while it stays open.
+  const [explorerTabs, setExplorerTabs] = useState<string[]>([]);
   const fileWorkspaceStatesRef = useRef(new Map<string, ParkedFileWorkspace>());
   // Bumped on every workspace switch. The active viewer reports its state as
   // it unmounts, tagged with the generation it rendered in, so the report of a
@@ -635,6 +642,12 @@ export function AppShell() {
         kind: (tab.side ? "side" : "agent") as "agent" | "side",
       };
     }),
+    ...explorerTabs.map((cwd) => ({
+      id: explorerTabId(cwd),
+      label: getFileName(cwd) || cwd,
+      filePath: cwd,
+      kind: "explorer" as const,
+    })),
     ...longLivedTabs.map((tab) => ({
       id: tab.id,
       label: tab.label || translate("chat.extensionPanel"),
@@ -735,6 +748,14 @@ export function AppShell() {
     if (sideTabsReadyRef.current && sideTabOwnerRef.current) {
       rememberSideTabs(sideTabOwnerRef.current);
       sideTabsSavedOnWorkspaceSwitchRef.current = true;
+    }
+    // An explorer tab names its folder, so a switch to another folder shows that
+    // folder's tree (opened if it has none) rather than the one just left.
+    if (activeFileTabId?.startsWith(EXPLORER_TAB_PREFIX)) {
+      setExplorerTabs((tabs) => (tabs.includes(nextKey) ? tabs : [...tabs, nextKey]));
+      setActiveFileTabId(explorerTabId(nextKey));
+      setRightPanelOpen(true);
+      return;
     }
     // Terminal tabs span workspaces and keep control of the panel while active.
     if (!activeFileTabId || activeFileId || activeFileTabId.startsWith("agent:")) {
@@ -1497,14 +1518,20 @@ export function AppShell() {
       if (error) setStartPanelError(error);
     });
   }, [handleNewSideChat, startPanelFamilyRoot]);
+  // The Files card, and anything else that asks for the tree by folder: the
+  // folder's explorer tab. One tab per folder, so a second ask shows the tab it
+  // already has instead of stacking another tree.
+  const openExplorer = useCallback((cwd: string) => {
+    setExplorerTabs((tabs) => (tabs.includes(cwd) ? tabs : [...tabs, cwd]));
+    setActiveFileTabId(explorerTabId(cwd));
+    setRightPanelOpen(true);
+    // A phone shows the panel over the page: the drawer goes so it is not two.
+    if (isMobile) setSidebarOpen(false);
+  }, [isMobile]);
   const handleStartCardFiles = useCallback(() => {
-    const cwd = startPanelCwd;
-    if (cwd === null) return;
-    // The Files view lives in the sidebar; a phone covers the page with the
-    // panel, so there the sidebar is what has to show.
-    if (isMobile) setActiveTopPanel(null);
-    sidebarControlRef.current?.showFiles(cwd, isMobile ? undefined : "project-button");
-  }, [isMobile, startPanelCwd]);
+    if (startPanelCwd === null) return;
+    openExplorer(startPanelCwd);
+  }, [openExplorer, startPanelCwd]);
   const handleStartCardChanges = useCallback(() => {
     const cwd = startPanelCwd;
     if (cwd === null) return;
@@ -1585,7 +1612,10 @@ export function AppShell() {
       endFileDraft(fileTab.filePath);
     }
     const next = panelTabAfterClosing(panelStripIds, [tabId]);
-    if (tabId.startsWith("agent:")) {
+    if (tabId.startsWith(EXPLORER_TAB_PREFIX)) {
+      const cwd = tabId.slice(EXPLORER_TAB_PREFIX.length);
+      setExplorerTabs((tabs) => tabs.filter((item) => item !== cwd));
+    } else if (tabId.startsWith("agent:")) {
       setAgentTabs((tabs) => tabs.filter((tab) => `agent:${tab.sessionId}` !== tabId));
     } else {
       setFileTabs((tabs) => tabs.filter((tab) => tab.id !== tabId));
@@ -2986,6 +3016,19 @@ export function AppShell() {
               </div>
             );
           })}
+          {explorerTabs.map((cwd) => (
+            <div key={explorerTabId(cwd)} hidden={explorerTabId(cwd) !== activeFileTabId} style={{ width: "100%", height: "100%" }}>
+              <ExplorerPanel
+                cwd={cwd}
+                onOpenFile={handleOpenFile}
+                onAtMention={handleAtMention}
+                onAtMentions={handleAtMentions}
+                onEntryMoved={handleFileEntryMoved}
+                onEntryDeleted={handleFileEntryDeleted}
+                refreshKey={explorerRefreshKey}
+              />
+            </div>
+          ))}
           {startPanelShown && (
             <StartPanel
               cwd={startPanelCwd}

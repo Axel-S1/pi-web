@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type ComponentType, type ReactNode } from "react";
+import { useMemo, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { ChangesIcon, FolderIcon, MessageIcon, TerminalIcon } from "./SidebarIcons";
 import css from "./StartPanel.module.css";
@@ -32,12 +32,14 @@ export interface StartPanelProps extends StartPanelActions {
   error?: string | null;
 }
 
-/** One card: what it shows and what it does. */
+/** One card: what it shows and what it does, and the hue of its icon. */
 interface StartCard {
   key: string;
   title: string;
   description: string;
   icon: ComponentType<{ size?: number }>;
+  /** The icon's colour, a theme token: one hue per card, so the grid reads at a glance. */
+  tint: string;
   disabled: boolean;
   run: () => void;
 }
@@ -68,6 +70,7 @@ export function StartPanel({
       title: t("start.files"),
       description: t("start.filesDesc"),
       icon: FolderIcon,
+      tint: "var(--warning)",
       disabled: cwd === null,
       run: onOpenFiles,
     },
@@ -78,6 +81,7 @@ export function StartPanel({
         ? t("start.changesDesc", { count: changesCount })
         : t("start.changesNone"),
       icon: ChangesIcon,
+      tint: "var(--success)",
       disabled: cwd === null || changesCount === 0,
       run: onOpenChanges,
     },
@@ -86,6 +90,7 @@ export function StartPanel({
       title: t("start.terminal"),
       description: t("start.terminalDesc"),
       icon: TerminalIcon,
+      tint: "var(--accent)",
       disabled: cwd === null,
       run: onNewTerminal,
     },
@@ -94,6 +99,7 @@ export function StartPanel({
       title: t("start.sideChat"),
       description: canStartSideChat ? t("start.sideChatDesc") : t("start.sideChatNeedsTurn"),
       icon: MessageIcon,
+      tint: "var(--ansi-magenta)",
       disabled: !canStartSideChat,
       run: onNewSideChat,
     },
@@ -102,7 +108,12 @@ export function StartPanel({
   const cardNode = (card: StartCard): ReactNode => {
     const Icon = card.icon;
     return (
-      <div key={card.key} className={css.card} data-start-card={card.key}>
+      <div
+        key={card.key}
+        className={css.card}
+        data-start-card={card.key}
+        style={{ "--card-tint": card.tint } as CSSProperties}
+      >
         <button
           type="button"
           className={css.cardMain}

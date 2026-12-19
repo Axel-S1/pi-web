@@ -1,6 +1,5 @@
 "use client";
 
-import type { MessageKey } from "@/lib/i18n/types";
 import { useEffect, useImperativeHandle, useLayoutEffect, useState, useCallback, useMemo, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref, type RefObject, type UIEvent as ReactUIEvent } from "react";
 import type { SessionInfo } from "@/lib/types";
 import { listSessionFamilies, type SessionFamily, isHiddenRelation } from "@/lib/session-family";
@@ -74,7 +73,6 @@ import {
   type ArchiveDeleteScope,
   type DeleteQuestion,
   type SidebarMenuEntry,
-  type SidebarMenuIcon,
 } from "@/lib/sidebar-menus";
 import { shortenPath } from "@/lib/display-path";
 import { splitBeforeForkSuffix } from "@/lib/session-fork-name";
@@ -114,6 +112,7 @@ import {
   UNREAD_SESSIONS_STORAGE_KEY,
 } from "@/lib/unread-markers";
 import { isPageAttended, subscribePageAttention } from "@/lib/user-attention";
+import { useFileManager } from "@/hooks/useFileManager";
 import { useFilesPlacement } from "@/hooks/useFilesPlacement";
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile, useTouchRows } from "@/hooks/useIsMobile";
@@ -123,13 +122,15 @@ import { useSessionUiState } from "@/hooks/useSessionUiState";
 import { archiveViewState, filesFoldState, useSidebarMotion } from "@/hooks/useSidebarMotion";
 import { DirectoryPicker } from "./DirectoryPicker";
 import { FileExplorer, type FileExplorerHandle, type FileExplorerToast } from "./FileExplorer";
+import { ToolbarIconButton } from "./ToolbarIconButton";
 import { PiWebTitle } from "./PiWebTitle";
 import { ProjectWorktreePicker, type ProjectWorktreePickerHandle, type WorktreeRemoval } from "./ProjectWorktreePicker";
 import { SessionSearch } from "./SessionSearch";
 import { checkUnlistedRunningSessions } from "./session-catalog-helpers";
 import { SessionTree, sessionRowTitle, type SessionTreeReveal } from "./SessionTree";
-import { menuFocusReturnTarget, SidebarMenu, SidebarMenuQuestion, type SidebarMenuAnchor, type SidebarMenuItem } from "./SidebarMenu";
+import { menuFocusReturnTarget, SidebarMenu, SidebarMenuQuestion, type SidebarMenuAnchor } from "./SidebarMenu";
 import { SidebarToast, type SidebarToastAction, type SidebarToastData } from "./SidebarToast";
+import { withMenuIcons } from "./sidebar-menu-icons";
 import {
   ArchiveIcon,
   ChangesIcon,
@@ -137,43 +138,20 @@ import {
   ChevronIcon,
   ClockIcon,
   AgentsIcon,
-  DotIcon,
-  DotOutlineIcon,
   EyeIcon,
   FolderIcon,
-  FolderOpenIcon,
   FolderPlusIcon,
-  FileIcon,
   MessageIcon,
   MoreIcon,
-  ForkIcon,
-  OpenInNewTabIcon,
-  PencilIcon,
-  PinIcon,
-  PinOffIcon,
   PlusIcon,
   RefreshIcon,
-  RestoreIcon,
   SearchIcon,
   SkillsIcon,
   TerminalIcon,
   ToolIcon,
-  TrashIcon,
   UploadIcon,
 } from "./SidebarIcons";
 import { errorMessage } from "@/lib/errors";
-
-interface FileManagerAvailability {
-  supported: boolean;
-  reason: string | null;
-  platform: string;
-}
-
-// Server error codes with a translation; any other code is shown verbatim.
-const FILE_MANAGER_ERROR_KEYS: Record<string, MessageKey> = {
-  remote: "sidebar.openInExplorerRemoteOnly",
-  "unsupported-platform": "sidebar.openInExplorerUnsupported",
-};
 
 declare global {
   interface Window {
@@ -181,59 +159,6 @@ declare global {
       selectDirectory: () => Promise<string | null>;
     };
   }
-}
-
-/**
- * A key of the files' actions: in the files section's header row below the
- * sessions, or in the files tab's row under the project and worktree.
- */
-function ToolbarIconButton({
-  ref,
-  onClick,
-  title,
-  disabled,
-  pressed,
-  expanded,
-  controls,
-  menu,
-  done,
-  className,
-  children,
-}: {
-  ref?: Ref<HTMLButtonElement>;
-  onClick: () => void;
-  title: string;
-  disabled?: boolean;
-  /** A toggle's state: shown pressed (accent) and exposed as aria-pressed. */
-  pressed?: boolean;
-  /** What it opens is open (the file search): shown as pressed, exposed as aria-expanded. */
-  expanded?: boolean;
-  /** The id of what it opens. */
-  controls?: string;
-  /** It opens a menu (the Upload key's files or folder): `expanded` says whether it is open. */
-  menu?: boolean;
-  /** Brief confirmation after an action (refresh). */
-  done?: boolean;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      ref={ref}
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      aria-label={title}
-      aria-pressed={pressed}
-      aria-expanded={expanded}
-      aria-controls={controls}
-      aria-haspopup={menu ? "menu" : undefined}
-      className={`sidebar-tool-button${pressed || expanded ? " is-active" : ""}${done ? " is-done" : ""}${className ? ` ${className}` : ""}`}
-    >
-      {children}
-    </button>
-  );
 }
 
 /** How a pick in the sidebar opens a session. */
@@ -391,30 +316,6 @@ const SESSIONS_SECTION_MIN_HEIGHT = 120;
 const SIDEBAR_HEADER_HEIGHT = 80;
 
 // The menus' icons, by the name lib/sidebar-menus.ts gives each item.
-const MENU_ICONS: Record<SidebarMenuIcon, ReactNode> = {
-  "open-new-tab": <OpenInNewTabIcon />,
-  message: <MessageIcon />,
-  pin: <PinIcon />,
-  "pin-off": <PinOffIcon />,
-  pencil: <PencilIcon />,
-  fork: <ForkIcon />,
-  "dot-outline": <DotOutlineIcon />,
-  dot: <DotIcon />,
-  archive: <ArchiveIcon />,
-  restore: <RestoreIcon />,
-  trash: <TrashIcon />,
-  folder: <FolderIcon />,
-  "folder-open": <FolderOpenIcon />,
-  file: <FileIcon />,
-  chevron: <ChevronIcon />,
-  "chevron-up": <ChevronIcon className="sidebar-icon-up" />,
-  "chevron-down": <ChevronIcon className="sidebar-icon-down" />,
-};
-
-function withMenuIcons(entries: readonly SidebarMenuEntry[]): SidebarMenuItem[] {
-  return entries.map((entry) => (entry.type === "item" ? { ...entry, icon: MENU_ICONS[entry.icon] } : entry));
-}
-
 function loadUnreadMarks(): Map<string, number> {
   if (typeof window === "undefined") return new Map();
   try {
@@ -598,7 +499,6 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
   const [changesCollapsed, setChangesCollapsed] = useState(true);
   const [showIgnoredFiles, setShowIgnoredFiles] = useState(false);
   const [explorerRefreshDone, setExplorerRefreshDone] = useState(false);
-  const [fileManager, setFileManager] = useState<FileManagerAvailability | null>(null);
   // This browser's unread markers, each dated on the server's clock (lib/unread-markers.ts).
   const [unreadMarks, setUnreadMarks] = useState<Map<string, number>>(() => loadUnreadMarks());
   const previousRunningSessionIdsRef = useRef<Set<string>>(new Set());
@@ -939,59 +839,9 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     forgetRetiredSidebarKeys();
   }, []);
 
-  // Only the server can raise a file-manager window, and only when the browser
-  // runs on that same machine. Ask it once so the button can pick the right
-  // label (Explorer / Finder / generic) and disable itself when unavailable.
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/open-in-explorer")
-      .then((res) => res.ok ? res.json() as Promise<FileManagerAvailability> : null)
-      .then((data) => { if (!cancelled && data) setFileManager(data); })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, []);
-
-  /**
-   * Opens a folder (`cwd`: a project's menu) or shows a file or folder
-   * selected in its own (`reveal`: a file row's menu) in the OS file manager.
-   * Resolves the message to show where it was asked, or null.
-   */
-  const openInFileManager = useCallback(async (request: { cwd: string } | { reveal: string }): Promise<string | null> => {
-    try {
-      const res = await fetch("/api/open-in-explorer", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request),
-      });
-      if (res.ok) return null;
-      const data = await res.json().catch(() => ({})) as { error?: string };
-      const code = data.error ?? `HTTP ${res.status}`;
-      return t(FILE_MANAGER_ERROR_KEYS[code] ?? code);
-    } catch (error) {
-      return errorMessage(error);
-    }
-  }, [t]);
-
-  // Offered only where the server can raise a window for this browser (not
-  // from another computer, not on a platform without one).
-  const fileManagerPlatformName = fileManager?.supported ? fileManager.platform : null;
-  const fileManagerLabel = t(
-    fileManagerPlatformName === "darwin"
-      ? "sidebar.openInFinder"
-      : fileManagerPlatformName === "win32"
-        ? "sidebar.openInExplorer"
-        : "sidebar.openInFileManager",
-  );
-  const fileManagerReveal = useMemo(() => fileManagerPlatformName === null ? undefined : {
-    label: t(
-      fileManagerPlatformName === "darwin"
-        ? "sidebar.showInFinder"
-        : fileManagerPlatformName === "win32"
-          ? "sidebar.showInExplorer"
-          : "sidebar.showInFileManager",
-    ),
-    reveal: (path: string) => openInFileManager({ reveal: path }),
-  }, [fileManagerPlatformName, openInFileManager, t]);
+  // Only the server raises a file-manager window, and only when the browser
+  // runs on that same machine: one question, one label, one call.
+  const { label: fileManagerLabel, platform: fileManagerPlatformName, reveal: fileManagerReveal, openInFileManager } = useFileManager();
 
   // Persist unread markers so they survive a browser refresh before the user
   // has actually opened the completed session.

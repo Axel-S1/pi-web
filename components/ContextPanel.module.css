@@ -1,0 +1,889 @@
+/* The right panel's context tab: dsh-context's card grid, drawn with this
+   app's tokens. Every size multiplies --ui-scale, as the start page and the
+   panel's other tabs do, so the tab grows with the rest of the UI. */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: calc(12px * var(--ui-scale));
+  overflow-y: auto;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(260px * var(--ui-scale)), 1fr));
+  gap: calc(12px * var(--ui-scale));
+  align-content: start;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: calc(12px * var(--ui-scale)) calc(14px * var(--ui-scale));
+  border: 1px solid var(--border);
+  border-radius: calc(12px * var(--ui-scale));
+  background: var(--bg-panel);
+}
+
+/* A card that spans the grid: the wide rows (session, current, timeline). */
+.full {
+  grid-column: 1 / -1;
+}
+
+.cardHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(8px * var(--ui-scale));
+  margin-bottom: calc(10px * var(--ui-scale));
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: calc(13px * var(--ui-scale));
+  font-weight: 600;
+  color: var(--text);
+}
+
+.cardAside {
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: calc(11px * var(--ui-scale));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardAside strong {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.model {
+  font-family: var(--font-mono);
+  font-size: calc(10.5px * var(--ui-scale));
+}
+
+/* --- Stat boxes --------------------------------------------------------- */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(72px * var(--ui-scale)), 1fr));
+  gap: calc(8px * var(--ui-scale));
+  margin-bottom: calc(12px * var(--ui-scale));
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: calc(8px * var(--ui-scale)) calc(10px * var(--ui-scale));
+  border-radius: calc(9px * var(--ui-scale));
+  background: var(--bg-subtle);
+}
+
+.statValue {
+  overflow: hidden;
+  color: var(--text);
+  font-size: calc(18px * var(--ui-scale));
+  font-weight: 600;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statLabel {
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: calc(11px * var(--ui-scale));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statDetail {
+  color: var(--text-dim);
+  font-size: calc(10px * var(--ui-scale));
+  font-style: italic;
+}
+
+/* --- Two columns of rows (input | tools) -------------------------------- */
+.halves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(150px * var(--ui-scale)), 1fr));
+  gap: calc(12px * var(--ui-scale));
+}
+
+.half {
+  min-width: 0;
+}
+
+.halfHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: calc(6px * var(--ui-scale));
+  color: var(--text-muted);
+  font-size: calc(11px * var(--ui-scale));
+}
+
+.halfTotal {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: calc(3px * var(--ui-scale));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: calc(1px * var(--ui-scale)) calc(4px * var(--ui-scale));
+  margin: 0 calc(-4px * var(--ui-scale));
+  border-radius: calc(4px * var(--ui-scale));
+  font-size: calc(11.5px * var(--ui-scale));
+  transition: background 120ms ease;
+}
+
+.row:hover {
+  background: var(--bg-hover);
+}
+
+.rowValue {
+  margin-left: auto;
+}
+
+.rowLabel,
+.rowLabelMono {
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowLabelMono {
+  font-family: var(--font-mono);
+  font-size: calc(11px * var(--ui-scale));
+}
+
+.rowValue {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: calc(12px * var(--ui-scale));
+  padding-top: calc(8px * var(--ui-scale));
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: calc(11px * var(--ui-scale));
+}
+
+.footValue {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.dot {
+  margin: 0 5px;
+  color: var(--text-dim);
+}
+
+/* --- Ring and legend ---------------------------------------------------- */
+.ringRow {
+  display: flex;
+  align-items: center;
+  gap: calc(14px * var(--ui-scale));
+  min-width: 0;
+}
+
+.ring {
+  position: relative;
+  flex: none;
+  width: calc(88px * var(--ui-scale));
+  height: calc(88px * var(--ui-scale));
+}
+
+.ringCompact {
+  width: calc(76px * var(--ui-scale));
+  height: calc(76px * var(--ui-scale));
+}
+
+.ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.ringTrack {
+  fill: none;
+  stroke: var(--bg-subtle);
+  stroke-width: 9;
+}
+
+.ringPart {
+  fill: none;
+  stroke-width: 9;
+  stroke-linecap: butt;
+  transition: stroke-dasharray var(--motion-open) var(--motion-ease),
+    stroke-opacity 120ms ease, stroke-width 120ms ease;
+}
+
+/* A hovered slice is the only one at full strength; the rest fade back. */
+.ringPart[data-dimmed="true"] {
+  stroke-opacity: 0.25;
+}
+
+.ringPart[data-hovered="true"] {
+  stroke-width: 11;
+}
+
+.ringCenter {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  color: var(--text);
+  font-size: calc(12px * var(--ui-scale));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.ringCenterSub {
+  color: var(--text-dim);
+  font-size: calc(9px * var(--ui-scale));
+  font-weight: 400;
+}
+
+.legend {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: calc(3px * var(--ui-scale));
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legendRow {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: calc(1px * var(--ui-scale)) calc(4px * var(--ui-scale));
+  margin: 0 calc(-4px * var(--ui-scale));
+  border-radius: calc(4px * var(--ui-scale));
+  font-size: calc(11.5px * var(--ui-scale));
+  transition: background 120ms ease;
+}
+
+.legendRow:hover {
+  background: var(--bg-hover);
+}
+
+/* Hovering one category dims every other, so the eye follows a single share. */
+.legendRow[data-dimmed="true"] {
+  opacity: 0.4;
+}
+
+.legendRow[data-dimmed="true"] .legendLabel,
+.legendRow[data-dimmed="true"] .legendValue,
+.legendRow[data-dimmed="true"] .legendShare {
+  color: var(--text-dim);
+}
+
+.swatch {
+  flex: none;
+  width: calc(7px * var(--ui-scale));
+  height: calc(7px * var(--ui-scale));
+  border-radius: 2px;
+  transform: translateY(-1px);
+}
+
+.legendLabel {
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.legendValue {
+  margin-left: auto;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The share beside the amount: dsh's legend carries both. */
+.legendShare {
+  flex: none;
+  min-width: calc(34px * var(--ui-scale));
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* The count beside a duration in the Timing legend ("2m 14s · 41"). */
+.legendCount {
+  color: var(--text-muted);
+}
+
+.estimated {
+  margin-right: 2px;
+  color: var(--warning);
+}
+
+.caption {
+  margin: calc(10px * var(--ui-scale)) 0 0;
+  color: var(--text-dim);
+  font-size: calc(10.5px * var(--ui-scale));
+  line-height: 1.5;
+}
+
+/* --- Current context ---------------------------------------------------- */
+.currentHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: calc(8px * var(--ui-scale));
+}
+
+.currentValue {
+  color: var(--text);
+  font-size: calc(20px * var(--ui-scale));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.currentOf,
+.currentPercent {
+  color: var(--text-dim);
+  font-size: calc(11.5px * var(--ui-scale));
+  font-weight: 400;
+}
+
+/* The used bar, with the auto-compaction trigger as a notch: dsh's own mark.
+   The used part is segmented by category, so the bar itself shows the shape. */
+.bar {
+  position: relative;
+  height: calc(10px * var(--ui-scale));
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.barUsed {
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  transition: width var(--motion-open) var(--motion-ease);
+}
+
+.barSegment {
+  height: 100%;
+  min-width: 0;
+  transition: opacity 120ms ease, filter 120ms ease;
+}
+
+.barSegment:hover {
+  filter: brightness(1.2);
+}
+
+.barSegment[data-dimmed="true"] {
+  opacity: 0.3;
+}
+
+.barTrigger {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  width: 2px;
+  height: 100%;
+  background: var(--warning);
+  box-shadow: 0 0 0 1px var(--bg-panel);
+}
+
+.compositionList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(150px * var(--ui-scale)), 1fr));
+  gap: calc(2px * var(--ui-scale)) calc(16px * var(--ui-scale));
+  margin: calc(12px * var(--ui-scale)) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* --- Stacked bar, under the tokens ring -------------------------------- */
+.stackedBar {
+  display: flex;
+  width: 100%;
+  height: calc(7px * var(--ui-scale));
+  margin-top: calc(12px * var(--ui-scale));
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+}
+
+.stackedPart {
+  height: 100%;
+  transition: width var(--motion-open) var(--motion-ease), opacity 120ms ease;
+}
+
+.stackedPart[data-dimmed="true"] {
+  opacity: 0.25;
+}
+
+/* --- Timing strip: active time in order, with a duration axis ----------- */
+.strip {
+  margin-top: calc(10px * var(--ui-scale));
+}
+
+/* An empty session keeps the card's height: dsh reserves the strip's space. */
+.stripReserve {
+  height: calc(10px * var(--ui-scale));
+  margin-top: calc(10px * var(--ui-scale));
+  border-radius: 999px;
+  background: var(--bg-subtle);
+}
+
+.stripAxis {
+  position: relative;
+  height: calc(13px * var(--ui-scale));
+  margin-bottom: calc(4px * var(--ui-scale));
+  color: var(--text-dim);
+  font-size: calc(10px * var(--ui-scale));
+  font-variant-numeric: tabular-nums;
+  line-height: calc(13px * var(--ui-scale));
+}
+
+.stripAxis::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1px;
+  background: var(--border);
+}
+
+.stripTick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.stripTick[data-edge="first"] {
+  transform: translateX(2px);
+}
+
+.stripTick[data-edge="last"] {
+  transform: translateX(calc(-100% - 2px));
+}
+
+.stripBar {
+  position: relative;
+  width: 100%;
+  height: calc(8px * var(--ui-scale));
+  overflow: hidden;
+  border-radius: calc(4px * var(--ui-scale)) calc(4px * var(--ui-scale)) calc(9px * var(--ui-scale)) calc(9px * var(--ui-scale));
+  background: var(--bg-subtle);
+}
+
+/* A sheen over the strip, as dsh's bar has, so the bands read as one bar. */
+.stripBar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, white 26%, transparent),
+    transparent 55%,
+    color-mix(in srgb, black 10%, transparent)
+  );
+}
+
+.stripSeg {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  min-width: 1px;
+  transition: opacity 140ms ease, filter 140ms ease;
+}
+
+/* One hue per phase, dsh-context's own timing colours. */
+.stripSeg[data-kind="ttft"] {
+  background: var(--chart-blue);
+}
+
+.stripSeg[data-kind="reasoning"] {
+  background: var(--chart-violet);
+}
+
+.stripSeg[data-kind="text"] {
+  background: var(--chart-pink);
+}
+
+.stripSeg[data-kind="toolArg"] {
+  background: var(--chart-amber);
+}
+
+.stripSeg[data-kind="tools"] {
+  background: var(--chart-teal);
+}
+
+.stripSeg[data-kind="other"] {
+  background: var(--chart-slate);
+}
+
+/* A phase pi cannot measure keeps its row, faint, rather than vanishing. */
+.legendRow[data-missing="true"] {
+  opacity: 0.55;
+}
+
+.stripSeg[data-on="true"] {
+  filter: brightness(1.18);
+}
+
+/* Hovering one kind leaves the rest of the strip faint, never gone. */
+.stripSeg[data-dimmed="true"] {
+  opacity: 0.35;
+}
+
+/* --- Timeline ----------------------------------------------------------- */
+.toggle {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+}
+
+.toggleButton {
+  padding: calc(2px * var(--ui-scale)) calc(9px * var(--ui-scale));
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: calc(10.5px * var(--ui-scale));
+  cursor: pointer;
+}
+
+.toggleButton[aria-pressed="true"] {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.toggleButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.chartFrame {
+  position: relative;
+  height: calc(96px * var(--ui-scale));
+}
+
+.chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 100%;
+  padding-top: calc(4px * var(--ui-scale));
+}
+
+/* Delta mode grows both ways from the zero line. */
+.chart[data-mode="delta"] {
+  align-items: center;
+}
+
+.bar2 {
+  flex: 1;
+  min-width: 1px;
+  max-width: calc(10px * var(--ui-scale));
+  border-radius: 1px 1px 0 0;
+  background: var(--accent);
+  opacity: 0.85;
+  transition: height var(--motion-open) var(--motion-ease), opacity 120ms ease;
+}
+
+/* Hovering a bar brightens it and names its request in the tooltip. */
+.bar2:hover {
+  opacity: 1;
+  filter: brightness(1.15);
+}
+
+.bar2[data-negative="true"] {
+  background: var(--danger);
+  border-radius: 1px 1px 0 0;
+  transform: translateY(-50%);
+}
+
+.zeroLine {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: var(--border);
+  pointer-events: none;
+}
+
+/* Under the chart: first request, count, last request. */
+.axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: calc(4px * var(--ui-scale));
+  color: var(--text-dim);
+  font-size: calc(10px * var(--ui-scale));
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Empty and error states -------------------------------------------- */
+.empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  padding: calc(24px * var(--ui-scale));
+  text-align: center;
+}
+
+.emptyTitle {
+  color: var(--text-muted);
+  font-size: calc(13px * var(--ui-scale));
+}
+
+.emptyHint {
+  color: var(--text-dim);
+  font-size: calc(11.5px * var(--ui-scale));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ringPart,
+  .barFill,
+  .bar2,
+  .stackedPart,
+  .row,
+  .legendRow {
+    transition: none;
+  }
+}
+
+/* --- Context Timeline: dsh's stacked ribbon ---------------------------- */
+.ribbon {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  gap: 0 calc(6px * var(--ui-scale));
+}
+
+.ribbonAxis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-right: calc(2px * var(--ui-scale));
+  color: var(--text-muted);
+  font-size: calc(10px * var(--ui-scale));
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: right;
+}
+
+.ribbonAxisLabel {
+  white-space: nowrap;
+}
+
+.ribbonPlot {
+  position: relative;
+  height: calc(130px * var(--ui-scale));
+  margin-top: calc(18px * var(--ui-scale));
+  overflow: hidden;
+}
+
+/* The stack is one SVG; its bands are polygons over the same baseline. */
+.ribbonSvg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ribbonBand {
+  stroke-width: 1;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  transition: opacity 160ms ease;
+}
+
+/* Hovering a legend entry keeps that band and fades the rest away. */
+.ribbonBand[data-dimmed="true"] {
+  opacity: 0.18;
+}
+
+/* dsh's grid: dashed at the quarters, solid at zero. */
+.ribbonGrid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ribbonGrid > span {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 1px dashed var(--border);
+}
+
+.ribbonGrid > span.ribbonZero {
+  border-top-style: solid;
+  border-top-color: var(--text-dim);
+  opacity: 0.6;
+}
+
+/* A flag pins a request number above the ribbon, boxed as dsh draws it. */
+.ribbonFlag {
+  position: absolute;
+  top: calc(-17px * var(--ui-scale));
+  bottom: 0;
+  z-index: 2;
+  width: 1px;
+  transform: translateX(-100%);
+  background: var(--border);
+  color: var(--text-muted);
+  font-size: calc(10px * var(--ui-scale));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* The boxed number dsh draws at the flag's head. */
+.ribbonFlagLabel {
+  position: absolute;
+  top: calc(-16px * var(--ui-scale));
+  right: calc(-1px * var(--ui-scale));
+  box-sizing: border-box;
+  padding: 1px 3px;
+  border: 1px solid var(--border);
+  border-radius: calc(3px * var(--ui-scale));
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.ribbonCursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 1px;
+  background: var(--accent);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+/* One transparent column per request: the pointer lands on a request, not a pixel. */
+.ribbonHit {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+}
+
+.ribbonCell {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.ribbonCell:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.ribbonTip {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(8px * var(--ui-scale));
+  align-items: center;
+  min-height: calc(16px * var(--ui-scale));
+  margin: calc(6px * var(--ui-scale)) 0 0;
+  color: var(--text-muted);
+  font-size: calc(11px * var(--ui-scale));
+  font-variant-numeric: tabular-nums;
+}
+
+.ribbonTip strong {
+  color: var(--text);
+}
+
+.ribbonTipDelta[data-negative="true"] {
+  color: var(--danger);
+}
+
+.ribbonTipPart {
+  display: inline-flex;
+  gap: calc(4px * var(--ui-scale));
+  align-items: center;
+}
+
+/* The timeline's own legend: always visible, so a band's hue is never a guess. */
+.ribbonLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(4px * var(--ui-scale)) calc(12px * var(--ui-scale));
+  margin: 0 0 calc(8px * var(--ui-scale));
+  padding: 0;
+  list-style: none;
+  font-size: calc(11px * var(--ui-scale));
+}
+
+.ribbonLegendItem {
+  display: inline-flex;
+  gap: calc(5px * var(--ui-scale));
+  align-items: center;
+  color: var(--text-muted);
+  cursor: default;
+  transition: opacity 140ms ease;
+}
+
+.ribbonLegendItem[data-dimmed="true"] {
+  opacity: 0.4;
+}
+
+.ribbonLegendShare {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}

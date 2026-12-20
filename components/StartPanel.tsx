@@ -3,6 +3,7 @@
 import { useMemo, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { ChangesIcon, FolderIcon, MessageIcon, TerminalIcon } from "./SidebarIcons";
+import { ContextIcon } from "./ContextPanel";
 import css from "./StartPanel.module.css";
 
 /**
@@ -19,6 +20,8 @@ export interface StartPanelActions {
   onNewTerminal: () => void;
   /** A side chat forked from the current family (AppShell.handleNewSideChat). */
   onNewSideChat: () => void;
+  /** The session's context tab (AppShell.openContext). */
+  onOpenContext: () => void;
 }
 
 export interface StartPanelProps extends StartPanelActions {
@@ -28,6 +31,8 @@ export interface StartPanelProps extends StartPanelActions {
   changesCount: number;
   /** A side chat needs a started turn to fork from. */
   canStartSideChat: boolean;
+  /** The session a context tab would describe; null before one is chosen. */
+  contextSessionId: string | null;
   /** Why the last card that was pressed did nothing (a side chat refused), or null. */
   error?: string | null;
 }
@@ -61,6 +66,8 @@ export function StartPanel({
   onOpenChanges,
   onNewTerminal,
   onNewSideChat,
+  onOpenContext,
+  contextSessionId,
 }: StartPanelProps) {
   const { t } = useI18n();
 
@@ -103,7 +110,16 @@ export function StartPanel({
       disabled: !canStartSideChat,
       run: onNewSideChat,
     },
-  ], [cwd, changesCount, canStartSideChat, onOpenFiles, onOpenChanges, onNewTerminal, onNewSideChat, t]);
+    {
+      key: "context",
+      title: t("start.context"),
+      description: contextSessionId === null ? t("start.contextNoSession") : t("start.contextDesc"),
+      icon: ContextIcon,
+      tint: "var(--ansi-cyan)",
+      disabled: contextSessionId === null,
+      run: onOpenContext,
+    },
+  ], [cwd, changesCount, canStartSideChat, contextSessionId, onOpenFiles, onOpenChanges, onNewTerminal, onNewSideChat, onOpenContext, t]);
 
   const cardNode = (card: StartCard): ReactNode => {
     const Icon = card.icon;

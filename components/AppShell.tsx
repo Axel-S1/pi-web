@@ -25,6 +25,7 @@ import { AgentMiniStrip } from "./AgentMiniStrip";
 import { StartPanel } from "./StartPanel";
 import { ExplorerPanel } from "./ExplorerPanel";
 import { GitPanel } from "./GitPanel";
+import { ContextPanel } from "./ContextPanel";
 import { loadChangesViewMode, saveChangesViewMode, type ChangesViewMode } from "@/lib/sidebar-prefs";
 import { useChangesCount } from "@/hooks/useChangesCount";
 import { AgentSessionPanel, sessionTitle } from "./AgentSessionPanel";
@@ -126,6 +127,10 @@ const explorerTabId = (cwd: string) => `${EXPLORER_TAB_PREFIX}${cwd}`;
 // The panel's changes tab, one per folder, beside the explorer's.
 const GIT_TAB_PREFIX = "git:";
 const gitTabId = (cwd: string) => `${GIT_TAB_PREFIX}${cwd}`;
+// One context tab per session: the id holds the session id, so a family's
+// members show their own figures and a re-open finds the tab it already has.
+const CONTEXT_TAB_PREFIX = "context:";
+const contextTabId = (sessionId: string) => `${CONTEXT_TAB_PREFIX}${sessionId}`;
 
 const NO_LONG_LIVED_UI_TABS: readonly LongLivedUiTabInfo[] = [];
 const noLongLivedUiTabs = () => NO_LONG_LIVED_UI_TABS;
@@ -596,6 +601,7 @@ export function AppShell() {
   // folder's tab keeps its place and its scroll while it stays open.
   const [explorerTabs, setExplorerTabs] = useState<string[]>([]);
   const [gitTabs, setGitTabs] = useState<string[]>([]);
+  const [contextTabs, setContextTabs] = useState<string[]>([]);
   // The changes tab's list/tree choice, one for every git tab as the sidebar's
   // section has one; read from the same preference.
   const [gitViewMode, setGitViewMode] = useState<ChangesViewMode>("list");
@@ -652,6 +658,12 @@ export function AppShell() {
       label: getFileName(cwd) || cwd,
       filePath: cwd,
       kind: "git" as const,
+    })),
+    ...contextTabs.map((sessionId) => ({
+      id: contextTabId(sessionId),
+      label: translate("start.context"),
+      filePath: sessionId,
+      kind: "context" as const,
     })),
     ...longLivedTabs.map((tab) => ({
       id: tab.id,
@@ -1518,6 +1530,8 @@ export function AppShell() {
   // The right panel's start page (components/StartPanel.tsx). Its cards are
   // entry points: each one calls what the sidebar's own key calls.
   const startPanelCwd = newSessionCwd ?? activeCwd ?? selectedSession?.cwd ?? null;
+  // The session the Context card opens: whichever one the main chat is showing.
+  const startPanelSessionId = selectedSession?.id ?? null;
   const startPanelChanges = useChangesCount(startPanelCwd, explorerRefreshKey, rightPanelOpen && startPanelShown);
   const startPanelFamilyRoot = activeSessionFamily?.root ?? null;
   const startPanelRootHasTurn = (startPanelFamilyRoot?.messageCount ?? 0) > 0;
@@ -1561,6 +1575,18 @@ export function AppShell() {
     if (startPanelCwd === null) return;
     openGit(startPanelCwd);
   }, [openGit, startPanelCwd]);
+  // The Context card, and whatever else asks for a session's context: that
+  // session's one context tab.
+  const openContext = useCallback((sessionId: string) => {
+    setContextTabs((tabs) => (tabs.includes(sessionId) ? tabs : [...tabs, sessionId]));
+    setActiveFileTabId(contextTabId(sessionId));
+    setRightPanelOpen(true);
+    if (isMobile) setSidebarOpen(false);
+  }, [isMobile]);
+  const handleStartCardContext = useCallback(() => {
+    if (startPanelSessionId === null) return;
+    openContext(startPanelSessionId);
+  }, [openContext, startPanelSessionId]);
   const handleStartCardTerminal = useCallback(() => {
     const cwd = startPanelCwd;
     if (cwd === null) return;
@@ -1639,6 +1665,9 @@ export function AppShell() {
     } else if (tabId.startsWith(GIT_TAB_PREFIX)) {
       const cwd = tabId.slice(GIT_TAB_PREFIX.length);
       setGitTabs((tabs) => tabs.filter((item) => item !== cwd));
+    } else if (tabId.startsWith(CONTEXT_TAB_PREFIX)) {
+      const sessionId = tabId.slice(CONTEXT_TAB_PREFIX.length);
+      setContextTabs((tabs) => tabs.filter((item) => item !== sessionId));
     } else if (tabId.startsWith("agent:")) {
       setAgentTabs((tabs) => tabs.filter((tab) => `agent:${tab.sessionId}` !== tabId));
     } else {
@@ -3027,6 +3056,12 @@ export function AppShell() {
               />
             </div>
           ))}
+          {contextTabs.map((sessionId) => (
+            <div key={contextTabId(sessionId)} hidden={contextTabId(sessionId) !== activeFileTabId} style={{ width: "100%", height: "100%" }}>
+              {/* A hidden tab stops polling: only the shown one re-reads. */}
+              <ContextPanel sessionId={sessionId} active={rightPanelOpen && contextTabId(sessionId) === activeFileTabId} />
+            </div>
+          ))}
           {startPanelShown && (
             <StartPanel
               cwd={startPanelCwd}
@@ -3037,6 +3072,8 @@ export function AppShell() {
               onOpenChanges={handleStartCardChanges}
               onNewTerminal={handleStartCardTerminal}
               onNewSideChat={handleStartCardSideChat}
+              onOpenContext={handleStartCardContext}
+              contextSessionId={startPanelSessionId}
             />
           )}
           {terminalTabs.map((tab) => (

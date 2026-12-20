@@ -287,6 +287,21 @@ html.dark {
   --ansi-bright-magenta: #a475f9;
   --ansi-bright-cyan: #3192aa;
   --ansi-bright-white: #8c959f;
+
+  /* The context panel's chart palette: dsh-context's own hues, which are
+     Tailwind v4's 500 ramp rendered to hex. Filled areas, so they are the
+     palette's mid tones, not the ansi one (that is tuned for glyphs). Both
+     schemes share them: a hue means the same category in either theme. */
+  --chart-indigo: #615fff;
+  --chart-amber: #fe9a00;
+  --chart-green: #00c950;
+  --chart-purple: #ad46ff;
+  --chart-orange: #ff6900;
+  --chart-pink: #f6339a;
+  --chart-blue: #2b7fff;
+  --chart-teal: #00bba7;
+  --chart-violet: #8e51ff;
+  --chart-slate: #90a1b9;
 }
 
 html.dark {

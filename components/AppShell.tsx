@@ -104,7 +104,6 @@ import { missingCwdFromBody } from "@/lib/missing-cwd";
 const FileViewer = dynamic(() => import("./FileViewer").then((mod) => mod.FileViewer), { ssr: false });
 const SettingsPanel = dynamic(() => import("./SettingsPanel").then((mod) => mod.SettingsPanel), { ssr: false });
 const ProjectTrustDialog = dynamic(() => import("./ProjectTrustDialog").then((mod) => mod.ProjectTrustDialog), { ssr: false });
-const SystemPromptPanel = dynamic(() => import("./SystemPromptPanel").then((mod) => mod.SystemPromptPanel), { ssr: false });
 const ToolDefinitionsPanel = dynamic(() => import("./ToolDefinitionsPanel").then((mod) => mod.ToolDefinitionsPanel), { ssr: false });
 const SkillsConfig = dynamic(() => import("./SkillsConfig").then((mod) => mod.SkillsConfig), { ssr: false });
 const TerminalPanel = dynamic(() => import("./TerminalPanel").then((mod) => mod.TerminalPanel), { ssr: false });
@@ -394,7 +393,7 @@ export function AppShell() {
   toolbarFeedRef.current = toolbarFeed;
   const {
     branchTree, branchActiveLeafId, branchSwitchLocked,
-    systemPrompt, systemTools, systemInfoLoading,
+    systemTools, systemInfoLoading,
     sessionStats, contextUsage,
   } = useSyncExternalStore(
     toolbarFeed?.subscribe ?? subscribeToNothing,
@@ -407,7 +406,6 @@ export function AppShell() {
     toolbarFeedRef.current?.changeLeaf(leafId);
   }, []);
 
-  const systemBtnRef = useRef<HTMLButtonElement>(null);
 
 
   const activeSessionIdRef = useRef<string | null>(selectedSession?.id ?? null);
@@ -431,7 +429,7 @@ export function AppShell() {
   }, []);
 
   // Single active panel — only one dropdown open at a time
-  const [activeTopPanel, setActiveTopPanel] = useState<"agents" | "branches" | "system" | "session" | null>(null);
+  const [activeTopPanel, setActiveTopPanel] = useState<"agents" | "branches" | "session" | null>(null);
   // The sidebar nav's two cards (TARGET-LAYOUT.md phase 3). Its own state, not
   // the bar's dropdowns': the bar is not where they open from, and both must be
   // able to be open at different times without fighting over one slot.
@@ -455,21 +453,13 @@ export function AppShell() {
   }, [rightPanelFullWidth]);
 
   const toggleTopPanel = useCallback((
-    panel: "agents" | "branches" | "system" | "session",
+    panel: "agents" | "branches" | "session",
     keepMobileToolbarOpen = false,
   ) => {
     if (isMobile) setSidebarOpen(false);
     setActiveTopPanel((cur) => cur === panel ? null : panel);
     if (isMobile && isNarrowMobile && keepMobileToolbarOpen) setMobileToolbarMoreOpen(true);
   }, [isMobile, isNarrowMobile]);
-
-  // The bar's System cell: its prompt is read when the panel opens.
-  const handleSystemInfoToggle = useCallback((keepMobileToolbarOpen = false) => {
-    const opening = activeTopPanel !== "system";
-    toggleTopPanel("system", keepMobileToolbarOpen);
-    if (!opening) return;
-    toolbarFeedRef.current?.loadSystemInfo();
-  }, [activeTopPanel, toggleTopPanel]);
 
   const openSessionStatsPanel = useCallback(() => {
     if (isMobile) setSidebarOpen(false);
@@ -1835,6 +1825,11 @@ export function AppShell() {
   // rendered, so nothing is duplicated but the mount; each renders its own
   // empty state when there is nothing to list.
   const closeSidebarNavCard = useCallback(() => setSidebarNavCard(null), []);
+  // The Tools card reads the session's tools, which are only fetched on demand:
+  // opening the card asks for them, as the bar's System panel used to.
+  useEffect(() => {
+    if (sidebarNavCard === "tools" && showChat) toolbarFeedRef.current?.loadSystemInfo();
+  }, [sidebarNavCard, showChat]);
   const navCardLabel = sidebarNavCard === null ? "" : translate(
     sidebarNavCard === "tools" ? "sidebar.tabTools"
       : sidebarNavCard === "agents" ? "sidebar.tabAgents"
@@ -2135,44 +2130,6 @@ export function AppShell() {
             hasSession
           />
         ))}
-        <button
-          ref={systemBtnRef}
-          type="button"
-          onClick={() => handleSystemInfoToggle(mobile)}
-          disabled={mobile && !showChat}
-          title={translate("system.prompt")}
-          aria-label={translate("system.prompt")}
-          aria-pressed={activeTopPanel === "system"}
-          style={{
-            display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-            width: mobile ? TOP_BAR_ICON_BUTTON_SIZE : undefined,
-            height: "100%", padding: mobile ? 0 : "0 12px",
-            background: activeTopPanel === "system" ? "var(--bg-selected)" : "none",
-            border: "none",
-            borderTop: activeTopPanel === "system" ? "2px solid var(--accent)" : "2px solid transparent",
-            borderRight: "1px solid var(--border)",
-            cursor: mobile && !showChat ? "not-allowed" : "pointer",
-            color: activeTopPanel === "system" ? "var(--text)" : "var(--text-muted)",
-            opacity: mobile && !showChat ? 0.45 : 1,
-            fontSize: "calc(11px * var(--ui-scale))", whiteSpace: "nowrap",
-          }}
-          onMouseEnter={(event) => {
-            if (mobile && !showChat) return;
-            event.currentTarget.style.color = "var(--text)";
-          }}
-          onMouseLeave={(event) => {
-            event.currentTarget.style.color = activeTopPanel === "system" ? "var(--text)" : "var(--text-muted)";
-          }}
-          data-mobile-toolbar-action={mobile ? "system" : undefined}
-        >
-          <svg width={mobile ? 16 : 12} height={mobile ? 16 : 12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: systemPrompt ? "var(--accent)" : "var(--text-dim)", flexShrink: 0 }} aria-hidden="true">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-            <polyline points="14 2 14 8 20 8" />
-            <line x1="8" y1="13" x2="16" y2="13" />
-            <line x1="8" y1="17" x2="13" y2="17" />
-          </svg>
-          {!mobile && <span>{translate("system.label")}</span>}
-        </button>
       </div>
     );
   };
@@ -2231,7 +2188,7 @@ export function AppShell() {
         data-mobile-toolbar-stats={mobile ? "true" : undefined}
         style={{
           marginLeft: 0,
-          display: "flex", alignItems: "center", justifyContent: "flex-end",
+          display: "flex", alignItems: "center", justifyContent: "center",
           flex: mobile ? 1 : undefined,
           minWidth: 0,
           gap: mobile ? 7 : 10,
@@ -2349,7 +2306,6 @@ export function AppShell() {
         aria-label={rightPanelOpen ? translate("files.hidePanel") : translate("files.showPanel")}
         data-mobile-toolbar-file={mobile ? "true" : undefined}
         style={{
-          marginLeft: !mobile && !showChat ? "auto" : 0,
           display: "flex", alignItems: "center", justifyContent: "center",
           width: TOP_BAR_ICON_BUTTON_SIZE, height: TOP_BAR_ICON_BUTTON_SIZE, padding: 0,
           visibility: covered ? "hidden" : "visible",
@@ -2538,10 +2494,13 @@ export function AppShell() {
             <>
               {renderProjectTrustWarning(false)}
               {renderChatToolbarActions(false)}
-              
-              {renderSessionStatsButton(false)}
             </>
           )}
+          {/* The bar's three regions: the left keys, the session's numbers in the
+              middle, the right keys. The stats cell is the only one that grows,
+              so it centres between the two edges rather than trailing the left
+              group, and the panel toggle keeps the right edge. */}
+          {!isMobile && <div className="app-topbar-center">{renderSessionStatsButton(false)}</div>}
           {!isMobile && renderMainFileToggle(false)}
           {isMobile && sessionHasBranches && (
             <BranchNavigator
@@ -2585,13 +2544,6 @@ export function AppShell() {
                   onToggleSubagentTab={handleToggleSubagentTab}
                   onNewSideChat={() => handleNewSideChat(activeSessionFamily.root.id)}
                   onDeleteSession={(sessionId) => handleDeleteFamilyMember(sessionId, activeSessionFamily.root)}
-                />
-              )}
-              {activeTopPanel === "system" && (
-                <SystemPromptPanel
-                  loading={systemInfoLoading}
-                  prompt={systemPrompt}
-                  translate={translate}
                 />
               )}
               {activeTopPanel === "session" && (

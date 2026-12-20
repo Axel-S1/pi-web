@@ -3428,3 +3428,46 @@ html.dark .right-panel-container.right-panel-full-width {
 .right-panel-header-button:hover {
   background: var(--bg-hover);
 }
+
+/* The top bar's middle: the session's numbers, centred between the two edges.
+   It is the bar's only growing region, so the left keys stay flush left and
+   the panel toggle stays flush right whatever the session shows. */
+.app-topbar-center {
+  display: flex;
+  flex: 1;
+  align-items: stretch;
+  justify-content: center;
+  min-width: 0;
+  height: 100%;
+}
+
+.app-topbar-center > * {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* Settings › System: the exact prompt, in the mono face the transcript uses
+   for code, in a box that scrolls rather than a page that grows. */
+.settings-system-prompt {
+  margin: 0;
+  max-height: min(320px, 40vh);
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: calc(12px * var(--ui-scale));
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* The tools list keeps its own two-column layout, but a settings section has
+   no panel height to fill: it takes what its content needs. */
+.settings-system-tools .tool-definitions-panel {
+  height: min(420px, 55vh);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}

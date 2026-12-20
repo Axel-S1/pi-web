@@ -13,7 +13,8 @@ import {
   normalizeFilePathSlashes,
 } from "@/lib/file-paths";
 import type { GitFileStatus, GitStatusResponse } from "@/lib/git-types";
-import { ChangeRow, ChangesTreeRows, GIT_STATUS_COLORS, GitStatusBadge, type OpenFileHandler } from "./GitChangeRows";
+import { ChangeRow, ChangesTreeRows, GitStatusBadge, type OpenFileHandler } from "./GitChangeRows";
+import { ChangesSummary } from "./ChangesSummary";
 import type { FileIndexEntry } from "@/lib/file-fuzzy";
 import {
   collectDroppedItems,
@@ -1551,32 +1552,25 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
       )}
 
       {!changesCollapsed && gitFiles.length > 0 && (
-        <div style={{ padding: "0 4px 2px" }}>
-          <div
-            aria-label={t("files.changeStats", {
-              count: gitFiles.length,
-              additions: gitLineStats.additions,
-              deletions: gitLineStats.deletions,
-            })}
-            style={{ display: "flex", alignItems: "center", gap: 6, height: "var(--tree-row-height)", padding: "0 8px 0 10px", fontSize: "calc(12px * var(--tree-scale))" }}
-          >
-            <span style={{ color: "var(--text-dim)" }}>
-              {t("files.changedCount", { count: gitFiles.length })}
-            </span>
-            <span style={{ color: GIT_STATUS_COLORS.added, fontFamily: "var(--font-mono)" }}>+{gitLineStats.additions}</span>
-            <span style={{ color: GIT_STATUS_COLORS.deleted, fontFamily: "var(--font-mono)" }}>-{gitLineStats.deletions}</span>
-            <span style={{ flex: 1 }} />
-            <button
-              type="button"
-              onClick={handleChangesViewModeToggle}
-              title={changesViewMode === "list" ? t("files.viewAsTree") : t("files.viewAsList")}
-              aria-label={changesViewMode === "list" ? t("files.viewAsTree") : t("files.viewAsList")}
-              aria-pressed={changesViewMode === "tree"}
-              className="file-tree-view-toggle"
-            >
-              <ChangesViewToggleIcon mode={changesViewMode} />
-            </button>
-          </div>
+        <div className="file-tree-changes">
+          <ChangesSummary
+            files={gitFiles}
+            additions={gitLineStats.additions}
+            deletions={gitLineStats.deletions}
+            t={t}
+            viewToggle={(
+              <button
+                type="button"
+                onClick={handleChangesViewModeToggle}
+                title={changesViewMode === "list" ? t("files.viewAsTree") : t("files.viewAsList")}
+                aria-label={changesViewMode === "list" ? t("files.viewAsTree") : t("files.viewAsList")}
+                aria-pressed={changesViewMode === "tree"}
+                className="file-tree-view-toggle"
+              >
+                <ChangesViewToggleIcon mode={changesViewMode} />
+              </button>
+            )}
+          />
           {changesViewMode === "tree" ? (
             <ChangesTreeRows
               nodes={changesTree}

@@ -2138,6 +2138,23 @@ a.session-tree-main {
   }
 }
 
+/* The sidebar's files view, coloured like the panel's: the same Catppuccin
+   icons at full hue instead of a single text tone. The sidebar is a column,
+   but its tree is the same tree — the file type's colour is what makes a
+   list of names scannable, and the icons are aria-hidden decorations, so the
+   palette answers to legibility rather than to the contrast the status
+   colours owe. The panel's 120% scale stays the panel's: a 280px column has
+   no width to spend on it. */
+.sidebar-files-panel .catppuccin-file-icon {
+  background: center / contain no-repeat var(--catppuccin-icon-light);
+  mask: none;
+  -webkit-mask: none;
+}
+
+html.dark .sidebar-files-panel .catppuccin-file-icon {
+  background-image: var(--catppuccin-icon-dark);
+}
+
 /* The right panel's explorer tab: the sidebar's tree in a panel-sized body,
    with the folder's keys in a row of its own (the sidebar's sit in its files
    section, which a panel tab does not have). */
@@ -2218,105 +2235,24 @@ html.dark .right-panel-git .catppuccin-file-icon {
   background-image: var(--catppuccin-icon-dark);
 }
 
-/* The summary: the branch, how many changes, and the line counts. One row, so
-   the list below keeps the height the panel gives it. */
-.right-panel-git-summary {
+/* The branch, on a line of its own above the summary: a panel can read the
+   whole name, and the summary below it then starts where the rows do. */
+.right-panel-git-branch {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--border);
-  font-size: calc(11px * var(--ui-scale));
-  color: var(--text-dim);
+  gap: 6px;
   min-width: 0;
-}
-
-.right-panel-git-branch {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
+  padding: 8px 10px 0;
   color: var(--text);
   font-family: var(--font-mono);
   font-size: calc(11px * var(--ui-scale));
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .right-panel-git-branch > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.right-panel-git-count {
-  flex: none;
-  white-space: nowrap;
-}
-
-.right-panel-git-stats {
-  flex: none;
-  display: flex;
-  gap: 5px;
-  font-family: var(--font-mono);
-  white-space: nowrap;
-}
-
-.right-panel-git-spacer {
-  flex: 1;
-  min-width: 0;
-}
-
-.right-panel-git-view {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: calc(24px * var(--ui-scale));
-  height: calc(24px * var(--ui-scale));
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-dim);
-  cursor: pointer;
-}
-
-.right-panel-git-view:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-
-/* One chip per kind that has changes, in the kind's own colour: the summary a
-   repository's status line gives, without a legend to read. */
-.right-panel-git-kinds {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--border);
-  font-size: calc(11px * var(--ui-scale));
-}
-
-.right-panel-git-kind {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-}
-
-.right-panel-git-kind-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  flex: none;
-}
-
-.right-panel-git-kind-count {
-  opacity: 0.75;
 }
 
 .right-panel-git-list {

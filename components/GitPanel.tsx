@@ -4,16 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { buildSearchTree } from "@/lib/search-tree";
 import { getRelativeFilePath } from "@/lib/file-paths";
-import type { GitFileStatus, GitStatusResponse } from "@/lib/git-types";
+import type { GitStatusResponse } from "@/lib/git-types";
 import type { ChangesViewMode } from "@/lib/sidebar-prefs";
-import { ChangeRow, ChangesTreeRows, GIT_STATUS_COLORS, type OpenFileHandler } from "./GitChangeRows";
-
-/** A changed file's status as the summary counts it: by kind, not by code. */
-function countByKind(files: readonly GitFileStatus[]): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const file of files) counts.set(file.status, (counts.get(file.status) ?? 0) + 1);
-  return counts;
-}
+import { ChangeRow, ChangesTreeRows, type OpenFileHandler } from "./GitChangeRows";
+import { ChangesSummary } from "./ChangesSummary";
 
 export interface GitPanelProps {
   /** The folder whose changes are listed (a repository's subfolder lists its own). */
@@ -94,7 +88,6 @@ export function GitPanel({
     () => (status?.isGitRepository ? status.files : []),
     [status],
   );
-  const counts = useMemo(() => countByKind(files), [files]);
   const statusByPath = useMemo(() => new Map(files.map((file) => [getRelativeFilePath(file.filePath, cwd), file])), [files, cwd]);
   const tree = useMemo(() => buildSearchTree([...statusByPath.keys()]), [statusByPath]);
   const additions = status?.additions ?? 0;
@@ -113,65 +106,53 @@ export function GitPanel({
   }, [onViewModeChange, viewMode]);
 
   const branch = status?.branch ?? null;
+  const viewToggle = files.length > 0 ? (
+    <button
+      type="button"
+      className="changes-summary-view"
+      onClick={toggleViewMode}
+      title={viewMode === "list" ? t("files.viewAsTree") : t("files.viewAsList")}
+      aria-label={viewMode === "list" ? t("files.viewAsTree") : t("files.viewAsList")}
+      aria-pressed={viewMode === "tree"}
+    >
+      {viewMode === "tree" ? (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M8 6h13" /><path d="M8 12h13" /><path d="M8 18h13" />
+          <path d="M3 6h.01" /><path d="M3 12h.01" /><path d="M3 18h.01" />
+        </svg>
+      ) : (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M6 3v12" /><path d="M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
+          <path d="M6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" /><path d="M18 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
+          <path d="M9 12h6" /><path d="M12 12v3" />
+        </svg>
+      )}
+    </button>
+  ) : undefined;
 
   return (
     <div className="right-panel-git">
-      <div className="right-panel-git-summary">
-        {branch !== null && (
-          <span className="right-panel-git-branch" title={t("files.branch")}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M6 3v12" /><path d="M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
-              <path d="M6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" /><path d="M18 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
-              <path d="M9 12h6" /><path d="M12 12v3" />
-            </svg>
-            <span dir="auto">{branch}</span>
-          </span>
-        )}
-        <span className="right-panel-git-count">{t("files.changedCount", { count: files.length })}</span>
-        <span className="right-panel-git-stats">
-          <span style={{ color: GIT_STATUS_COLORS.added }}>+{additions}</span>
-          <span style={{ color: GIT_STATUS_COLORS.deleted }}>-{deletions}</span>
-        </span>
-        <span className="right-panel-git-spacer" />
-        {files.length > 0 && (
-          <button
-            type="button"
-            className="right-panel-git-view"
-            onClick={toggleViewMode}
-            title={viewMode === "list" ? t("files.viewAsTree") : t("files.viewAsList")}
-            aria-label={viewMode === "list" ? t("files.viewAsTree") : t("files.viewAsList")}
-            aria-pressed={viewMode === "tree"}
-          >
-            {viewMode === "tree" ? (
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M8 6h13" /><path d="M8 12h13" /><path d="M8 18h13" />
-                <path d="M3 6h.01" /><path d="M3 12h.01" /><path d="M3 18h.01" />
-              </svg>
-            ) : (
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M6 3v12" /><path d="M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
-                <path d="M6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" /><path d="M18 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
-                <path d="M9 12h6" /><path d="M12 12v3" />
-              </svg>
-            )}
-          </button>
-        )}
-      </div>
-      {/* One line per kind with its count, as the status a repository shows. */}
-      {files.length > 0 && (
-        <div className="right-panel-git-kinds">
-          {(["modified", "added", "untracked", "deleted", "renamed", "conflict"] as const).map((kind) => {
-            const count = counts.get(kind) ?? 0;
-            if (count === 0) return null;
-            return (
-              <span key={kind} className="right-panel-git-kind" style={{ color: GIT_STATUS_COLORS[kind] }}>
-                <span className="right-panel-git-kind-dot" aria-hidden="true" />
-                {t(`files.${kind}`)}{" "}
-                <span className="right-panel-git-kind-count">{count}</span>
-              </span>
-            );
-          })}
+      {/* The branch on a line of its own: a panel is wide enough for the name
+          to be read, and the summary below it then lines up with the rows. */}
+      {branch !== null && (
+        <div className="right-panel-git-branch" title={t("files.branch")}>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M6 3v12" /><path d="M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
+            <path d="M6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" /><path d="M18 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
+            <path d="M9 12h6" /><path d="M12 12v3" />
+          </svg>
+          <span dir="auto">{branch}</span>
         </div>
+      )}
+      {files.length > 0 && (
+        <ChangesSummary
+          files={files}
+          additions={additions}
+          deletions={deletions}
+          t={t}
+          kinds
+          viewToggle={viewToggle}
+        />
       )}
       <div className="right-panel-git-list">
         {loading && status === null ? (

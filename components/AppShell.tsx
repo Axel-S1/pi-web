@@ -1418,8 +1418,7 @@ export function AppShell() {
       const next = panelTabAfterClosing(panelStripIds, closing);
       setFileTabs(remaining);
       setActiveFileTabId((id) => (id && closing.includes(id) ? next ?? START_PANEL_TAB_ID : id));
-      if (!next) setRightPanelOpen(false);
-    }
+      }
     for (const [key, workspace] of fileWorkspaceStatesRef.current) {
       const tabs = dropDeletedFileTabs(workspace.tabs, deleted);
       if (tabs === workspace.tabs) continue;
@@ -1590,7 +1589,6 @@ export function AppShell() {
     const next = panelTabAfterClosing(panelStripIds, [tab.id], replacement?.id);
     setTerminalTabs((tabs) => tabs.flatMap((item) => item.id !== tab.id ? [item] : replacement ? [replacement] : []));
     setActiveFileTabId((current) => current !== tab.id ? current : next ?? START_PANEL_TAB_ID);
-    if (!next) setRightPanelOpen(false);
   };
 
   // A long-lived UI opening shows its tab at once, as pi's TUI shows the component (a phone
@@ -1622,7 +1620,6 @@ export function AppShell() {
     // The strip no longer has the closed UIs' tabs.
     const next = panelTabAfterClosing(panelStripIds, closed);
     setActiveFileTabId((current) => current && closed.includes(current) ? next ?? START_PANEL_TAB_ID : current);
-    if (!next) setRightPanelOpen(false);
   }, [longLivedTabIds, isMobile, panelStripIds]);
 
   const handleCloseFileTab = useCallback((tabId: string) => {
@@ -1658,7 +1655,6 @@ export function AppShell() {
       setFileTabs((tabs) => tabs.filter((tab) => tab.id !== tabId));
     }
     setActiveFileTabId((cur) => (cur === tabId ? next ?? START_PANEL_TAB_ID : cur));
-    if (!next) setRightPanelOpen(false);
   }, [terminalTabs, longLivedUiFeed, panelStripIds, fileTabs, translate]);
 
   // An extension's ctx.shutdown() ended the session's runtime, as pi quits: leave it the

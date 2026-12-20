@@ -17,6 +17,15 @@ export interface ContextPanelProps {
   sessionId: string | null;
   /** The tab a user is looking at: a hidden tab stops polling. */
   active: boolean;
+  /**
+   * A turn is under way in this session.
+   *
+   * The payload is a whole-session read (megabytes of file for a long one), so
+   * refetching it every couple of seconds while a turn streams is waste: the
+   * figures barely move until the turn settles. The panel reads on mount and
+   * again at each turn boundary, and keeps what it has while a turn runs.
+   */
+  running: boolean;
 }
 
 /**
@@ -39,8 +48,6 @@ const COMPOSITION_COLORS: Record<ContextCompositionKey, string> = {
   toolResults: "var(--chart-teal)",
 };
 
-const POLL_MS = 2000;
-
 /** The context card's icon: a ring, the shape the panel's own ring draws. */
 export function ContextIcon({ size = 18 }: { size?: number }) {
   return (
@@ -56,10 +63,11 @@ export function ContextIcon({ size = 18 }: { size?: number }) {
  * The right panel's context tab: dsh-context's cards, fed from pi.
  *
  * A tab is its own root, as the git tab is: it asks the route itself and shows
- * nothing about its neighbours. While the tab is visible it re-reads on a slow
- * poll, so a running turn moves the numbers as it streams.
+ * nothing about its neighbours. It reads once when opened and again at each turn
+ * boundary, because the read parses the whole session file: a two-second poll
+ * meant megabytes of parsing per tick for figures that only move when a turn ends.
  */
-export function ContextPanel({ sessionId, active }: ContextPanelProps) {
+export function ContextPanel({ sessionId, active, running }: ContextPanelProps) {
   const { t } = useI18n();
   const [stats, setStats] = useState<ContextStats | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -96,37 +104,49 @@ export function ContextPanel({ sessionId, active }: ContextPanelProps) {
     return () => controller.abort();
   }, [sessionId]);
 
-  // Live: a visible tab re-reads on a slow poll, and pauses while the page is
-  // hidden so a background tab costs nothing.
+  // A turn boundary is the only moment the figures can have moved much, so that
+  // is when the panel reads again: when a turn settles, and when the tab is
+  // shown after missing a settle. While a turn streams the previous read
+  // stands, because a whole-session read every two seconds is megabytes of
+  // parsing for figures that only move when the turn ends.
+  const wasRunning = useRef(running);
   useEffect(() => {
-    if (!active || !sessionId) return;
-    let timer: ReturnType<typeof setInterval> | null = null;
-    const refresh = () =>
-      fetch(`/api/sessions/${encodeURIComponent(sessionId)}/context-stats`)
-        .then(async (res) => (res.ok ? (res.json() as Promise<ContextStats>) : null))
-        .then((next) => { if (next) { setStats(next); setError(null); } })
-        // A poll that fails keeps the last figures: a restart is not an error here.
-        .catch(() => {});
-    const start = () => {
-      if (timer !== null) return;
-      timer = setInterval(() => {
-        if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
-        void refresh();
-      }, POLL_MS);
-    };
-    const stop = () => {
-      if (timer === null) return;
-      clearInterval(timer);
-      timer = null;
-    };
-    start();
-    const onVisibility = () => (document.visibilityState === "visible" ? start() : stop());
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      stop();
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [active, sessionId]);
+    const settled = wasRunning.current && !running;
+    wasRunning.current = running;
+    if (!settled || !active || !sessionId) return;
+    const request = requestRef.current + 1;
+    requestRef.current = request;
+    fetch(`/api/sessions/${encodeURIComponent(sessionId)}/context-stats`)
+      .then(async (res) => (res.ok ? (res.json() as Promise<ContextStats>) : null))
+      .then((next) => {
+        if (next === null || requestRef.current !== request) return;
+        setStats(next);
+        setError(null);
+      })
+      // A failed re-read keeps the last figures: a restart is not an error here.
+      .catch(() => {});
+  }, [active, running, sessionId]);
+
+  // Shown again: read what a settle that passed while hidden would have read.
+  const settledKey = `${active}:${sessionId}:${running}`;
+  const lastSettledKey = useRef(settledKey);
+  useEffect(() => {
+    if (lastSettledKey.current === settledKey) return;
+    lastSettledKey.current = settledKey;
+    if (!active || !sessionId || running) return;
+    const controller = new AbortController();
+    const request = requestRef.current + 1;
+    requestRef.current = request;
+    fetch(`/api/sessions/${encodeURIComponent(sessionId)}/context-stats`, { signal: controller.signal })
+      .then(async (res) => (res.ok ? (res.json() as Promise<ContextStats>) : null))
+      .then((next) => {
+        if (next === null || requestRef.current !== request) return;
+        setStats(next);
+        setError(null);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [active, sessionId, running, settledKey]);
 
   if (!sessionId) {
     return (

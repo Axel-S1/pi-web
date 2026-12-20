@@ -3059,7 +3059,11 @@ export function AppShell() {
           {contextTabs.map((sessionId) => (
             <div key={contextTabId(sessionId)} hidden={contextTabId(sessionId) !== activeFileTabId} style={{ width: "100%", height: "100%" }}>
               {/* A hidden tab stops polling: only the shown one re-reads. */}
-              <ContextPanel sessionId={sessionId} active={rightPanelOpen && contextTabId(sessionId) === activeFileTabId} />
+              <ContextPanel
+                sessionId={sessionId}
+                active={rightPanelOpen && contextTabId(sessionId) === activeFileTabId}
+                running={runningSessionIds.has(sessionId)}
+              />
             </div>
           ))}
           {startPanelShown && (
